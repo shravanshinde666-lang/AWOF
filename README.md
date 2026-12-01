@@ -238,3 +238,13 @@ data flow, methods, and limitations.
   business-risk interpretation is not supported by the workflow.
 - SHAP is used only when compatible and installed; transparent native, linear,
   or permutation fallbacks are otherwise reported by the API.
+
+## Data Science Notebook
+
+`notebooks/AWOF_Telco_Churn_Data_Science.ipynb` is a complete, executed analysis of
+the Telco Customer Churn dataset (`datasets/raw/`). It covers statistical inference,
+attribute types, descriptive statistics, data cleaning, hypothesis testing, NumPy and
+PCA, EDA, feature engineering, classification with cross-validation, over-fitting,
+linear regression, business insights, and the AWOF engine running on the same data.
+An HTML copy and the exported figures (`notebooks/figures/`) are included.
+See `docs/PRESENTATION_GUIDE.md` for the demo flow.

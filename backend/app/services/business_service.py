@@ -64,8 +64,29 @@ def _not_applicable(dataset_id: str, problem_type: str, reason: str) -> dict[str
     }
 
 
+def _distribution(items: list[dict[str, Any]], bins: int = 20, sample: int = 900) -> dict[str, Any]:
+    """Portfolio-level summary over ALL scored entities (the item list itself is paginated)."""
+    def histogram(values: list[float], low: float, high: float) -> list[int]:
+        counts = [0] * bins
+        width = (high - low) / bins
+        for value in values:
+            counts[min(bins - 1, max(0, int((value - low) / width)))] += 1
+        return counts
+    risks = [float(item["risk_probability"]) for item in items if item.get("risk_probability") is not None]
+    step = max(1, len(items) // sample)
+    scatter = [{"x": round(float(item["signals"]["business_value"]), 4), "y": round(float(item["risk_probability"]), 4),
+                "level": item["priority_level"], "id": item.get("entity_id") or f"Row {item['row_index']}"}
+               for item in items[::step]
+               if item.get("risk_probability") is not None and isinstance((item.get("signals") or {}).get("business_value"), (int, float))]
+    predictions: dict[str, int] = {}
+    for item in items:
+        predictions[str(item.get("prediction"))] = predictions.get(str(item.get("prediction")), 0) + 1
+    return {"bins": bins, "risk_histogram": histogram(risks, 0.0, 1.0), "cips_histogram": histogram([float(i["cips_score"]) for i in items], 0.0, 100.0),
+            "scatter": scatter, "prediction_counts": predictions, "average_risk": round(sum(risks) / len(risks), 6) if risks else None}
+
+
 def _format(dataset_id: str, stored: dict[str, Any], limit: int) -> dict[str, Any]:
-    return {**stored["result"], "items": stored["items"][:limit]}
+    return {**stored["result"], "items": stored["items"][:limit], "distribution": _distribution(stored["items"])}
 
 
 def generate_business_priority(dataset_id: str, limit: int = 100) -> dict[str, Any]:

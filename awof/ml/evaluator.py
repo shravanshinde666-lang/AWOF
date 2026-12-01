@@ -6,6 +6,8 @@ from typing import Any
 
 import numpy as np
 from sklearn.metrics import (
+    precision_recall_curve,
+    roc_curve,
     accuracy_score,
     brier_score_loss,
     calinski_harabasz_score,
@@ -27,10 +29,24 @@ def _rounded(value: float | np.floating[Any] | None) -> float | None:
     return None if value is None or not np.isfinite(value) else round(float(value), 6)
 
 
+def positive_label(labels: list[Any]) -> Any:
+    """Pick the business-positive class (e.g. 'Yes'/'Churn'/1), falling back to the last label."""
+    return next((item for item in labels if str(item).strip().casefold() in {"yes", "true", "churn", "positive", "1"}), labels[-1] if labels else None)
+
+
+def _curve_points(xs: Any, ys: Any, limit: int = 60) -> dict[str, list[float]]:
+    """Down-sample a curve to at most ``limit`` points so it stays small in JSON."""
+    xs, ys = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+    if len(xs) > limit:
+        index = np.unique(np.linspace(0, len(xs) - 1, limit).round().astype(int))
+        xs, ys = xs[index], ys[index]
+    return {"x": [round(float(v), 4) for v in xs], "y": [round(float(v), 4) for v in ys]}
+
+
 def classification_metrics(y_true: Any, predictions: Any, probabilities: Any | None = None) -> tuple[dict[str, Any], list[str]]:
     warnings: list[str] = []
     labels = list(np.unique(y_true))
-    positive = next((item for item in labels if str(item).strip().casefold() in {"yes", "true", "churn", "positive", "1"}), labels[-1] if labels else None)
+    positive = positive_label(labels)
     binary = len(labels) == 2
     metrics: dict[str, Any] = {
         "accuracy": _rounded(accuracy_score(y_true, predictions)),
@@ -62,6 +78,10 @@ def classification_metrics(y_true: Any, predictions: Any, probabilities: Any | N
             metrics["roc_auc"] = _rounded(roc_auc_score(positive_truth, positive_probabilities))
             metrics["brier_score"] = _rounded(brier_score_loss(positive_truth, positive_probabilities))
             metrics["log_loss"] = _rounded(log_loss(positive_truth, positive_probabilities, labels=[0, 1]))
+            fpr, tpr, _ = roc_curve(positive_truth, positive_probabilities)
+            precision_points, recall_points, _ = precision_recall_curve(positive_truth, positive_probabilities)
+            metrics["roc_curve"] = _curve_points(fpr, tpr)
+            metrics["pr_curve"] = _curve_points(recall_points[::-1], precision_points[::-1])
         else:
             metrics["roc_auc"] = _rounded(roc_auc_score(y_true, probabilities, multi_class="ovr", average="weighted"))
     except (ValueError, IndexError) as exc:

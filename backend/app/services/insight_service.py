@@ -1,7 +1,9 @@
 """Dataset-agnostic visualization aggregates derived from existing data/configuration."""
 from __future__ import annotations
 from typing import Any
+import numpy as np
 import pandas as pd
+from scipy import stats
 from sklearn.feature_selection import mutual_info_classif, mutual_info_regression
 from sklearn.preprocessing import LabelEncoder
 from .configuration_service import get_saved_configuration
@@ -57,9 +59,33 @@ def get_visual_insights(dataset_id: str) -> dict[str, Any]:
             identifiers = {item["column"] for item in profile["column_types"] if item.get("is_identifier_candidate")}
             candidates = [item["column"] for item in profile["column_types"] if item["column"] != target and item["column"] not in identifiers and item.get("broad_type") in {"categorical", "boolean"} and 2 <= item.get("unique_count", 0) <= 12]
             binary_target = frame[target].eq(positive)
-            for column in candidates[:6]:
-                grouped = pd.DataFrame({"category": frame[column], "positive": binary_target}).dropna().groupby("category", observed=True)["positive"].agg(["mean", "size"]).reset_index()
-                result["category_target_rates"].append({"feature": column, "values": [{"category": str(row.category), "rate": round(float(row.mean) * 100, 4), "count": int(row.size)} for row in grouped.itertuples(index=False)]})
+            rates: list[dict[str, Any]] = []
+            for column in candidates[:24]:
+                pair = pd.DataFrame({"category": frame[column], "positive": binary_target}).dropna()
+                grouped = pair.groupby("category", observed=True)["positive"].agg(["mean", "size"]).reset_index()
+                entry: dict[str, Any] = {"feature": column, "values": [{"category": str(row.category), "rate": round(float(row.mean) * 100, 4), "count": int(row.size)} for row in grouped.itertuples(index=False)]}
+                entry["spread"] = round(float(grouped["mean"].max() - grouped["mean"].min()) * 100, 4) if len(grouped) else 0.0
+                # Chi-square test of independence (H0: feature and target are independent) + Cramer's V effect size.
+                table = pd.crosstab(pair["category"], pair["positive"])
+                if table.shape[0] >= 2 and table.shape[1] == 2:
+                    chi2, p_value, dof, _ = stats.chi2_contingency(table)
+                    entry.update({"chi2": round(float(chi2), 4), "p_value": float(p_value), "dof": int(dof),
+                                  "cramers_v": round(float(np.sqrt(chi2 / (table.to_numpy().sum() * (min(table.shape) - 1)))), 4)})
+                rates.append(entry)
+            result["category_target_rates"] = sorted(rates, key=lambda item: item.get("cramers_v", item["spread"] / 100), reverse=True)
+            # Numeric features: compare the two target groups (Mann-Whitney U, non-parametric).
+            comparisons: list[dict[str, Any]] = []
+            numeric_columns = [item["column"] for item in profile["column_types"] if item.get("broad_type") == "numerical" and not item.get("is_identifier_candidate") and item["column"] != target]
+            for column in numeric_columns[:12]:
+                values = pd.to_numeric(frame[column], errors="coerce")
+                positive_values, negative_values = values[binary_target].dropna(), values[~binary_target].dropna()
+                if len(positive_values) < 2 or len(negative_values) < 2:
+                    continue
+                test = stats.mannwhitneyu(positive_values, negative_values)
+                comparisons.append({"feature": column, "positive_mean": round(float(positive_values.mean()), 4), "negative_mean": round(float(negative_values.mean()), 4),
+                                    "positive_median": round(float(positive_values.median()), 4), "negative_median": round(float(negative_values.median()), 4),
+                                    "p_value": float(test.pvalue), "test": "mann_whitney_u"})
+            result["numeric_target_comparison"] = comparisons
     numeric = [item["column"] for item in profile["column_types"] if item.get("broad_type") == "numerical" and not item.get("is_identifier_candidate")]
     if len(numeric) >= 2:
         corr = frame[numeric].apply(pd.to_numeric, errors="coerce").corr()

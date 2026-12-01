@@ -233,8 +233,16 @@ def select_best_model(results: list[dict[str, Any]], problem_type: str) -> dict[
     if not completed:
         return None
     if problem_type == "classification":
-        best = max(completed, key=lambda item: (item["test_metrics"].get("positive_f1") or item["test_metrics"].get("f1") or -1.0, item["test_metrics"].get("roc_auc") or -1.0))
-        reason = "Highest positive-class F1 among successfully trained recommended models."
+        def cv_score(item: dict[str, Any]) -> float | None:
+            cv = item.get("cross_validation_metrics") or {}
+            return cv.get("positive_f1_mean") if cv.get("positive_f1_mean") is not None else cv.get("mean")
+        if all(cv_score(item) is not None for item in completed):
+            best = max(completed, key=lambda item: (cv_score(item), item["test_metrics"].get("roc_auc") or -1.0))
+            reason = ("Highest cross-validated positive-class F1 on the training data. "
+                      "The held-out test set was not used for selection; it only reports final performance.")
+        else:
+            best = max(completed, key=lambda item: (item["test_metrics"].get("positive_f1") or item["test_metrics"].get("f1") or -1.0, item["test_metrics"].get("roc_auc") or -1.0))
+            reason = "Highest positive-class F1 among successfully trained recommended models (cross-validation unavailable)."
     elif problem_type == "regression":
         best = min(completed, key=lambda item: (item["test_metrics"].get("rmse") if item["test_metrics"].get("rmse") is not None else float("inf"), -(item["test_metrics"].get("r2") or -float("inf"))))
         reason = "Lowest RMSE among successfully trained recommended models."

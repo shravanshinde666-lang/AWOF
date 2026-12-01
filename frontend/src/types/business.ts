@@ -23,4 +23,9 @@ export interface BusinessPriorityResult {
   summary: { entities_scored: number; immediate_count: number; high_count: number; medium_count: number; monitor_count: number; signals_used: string[]; signals_missing: string[] };
   items: CIPSResultItem[];
   warnings: string[];
+  distribution?: {
+    bins: number; risk_histogram: number[]; cips_histogram: number[];
+    scatter: Array<{ x: number; y: number; level: CIPSResultItem["priority_level"]; id: string }>;
+    prediction_counts: Record<string, number>; average_risk: number | null;
+  } | null;
 }

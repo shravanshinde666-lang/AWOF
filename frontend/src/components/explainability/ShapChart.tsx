@@ -1,10 +1,41 @@
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { LocalExplanation } from "../../types/explainability";
-
-function Factors({ title, factors }: { title: string; factors: LocalExplanation["feature_contributions"] }) {
-  return <section><h3>{title}</h3>{factors.length === 0 ? <p>None identified.</p> : <ul>{factors.map((factor) => <li key={factor.feature}>{factor.feature}: {factor.contribution.toFixed(4)}</li>)}</ul>}</section>;
-}
+import { Callout, ChartCard, Kpi, KpiRow, Section, axisProps, gridProps, palette, pct, titleCase, tooltipProps } from "../ui/kit";
 
 export default function ShapChart({ explanation }: { explanation: LocalExplanation }) {
   const signed = explanation.method === "linear_coefficients" || explanation.method.toLowerCase().includes("shap");
-  return <section className="card local-explanation"><span className="card-kicker">LOCAL EXPLANATION</span><h2>Selected row prediction</h2><div className="stage-kpis"><article><span>Method</span><strong>{explanation.method.replaceAll("_", " ")}</strong></article><article><span>Prediction</span><strong>{String(explanation.prediction)}</strong></article>{explanation.prediction_probability !== null && <article><span>Probability</span><strong>{(explanation.prediction_probability * 100).toFixed(1)}%</strong></article>}</div>{explanation.predicted_value !== null && <p>Predicted value: {String(explanation.predicted_value)}</p>}{signed ? <><Factors title="Factors increasing this output" factors={explanation.top_positive_factors} /><Factors title="Factors decreasing this output" factors={explanation.top_negative_factors} /></> : <><h3>Local importance proxy</h3><div className="proxy-factors">{explanation.feature_contributions.map((factor) => <div className="importance-row" key={factor.feature}><span>{factor.feature}</span><div className="importance-track"><span style={{width:`${Math.min(100, factor.importance * 100)}%`}} /></div><small>{factor.importance.toFixed(4)}</small></div>)}</div><p className="info-callout">These values indicate relative local importance only; they do not reliably show whether a feature increased or decreased the prediction.</p></>}{explanation.warnings.map((warning) => <p className="configuration-warning" key={warning}>{warning}</p>)}</section>;
+  const data = explanation.feature_contributions
+    .map((factor) => ({ name: factor.feature.length > 34 ? `${factor.feature.slice(0, 32)}…` : factor.feature, full: factor.feature, value: signed ? factor.contribution : factor.importance }))
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+  const up = explanation.top_positive_factors[0]?.feature;
+  const down = explanation.top_negative_factors[0]?.feature;
+
+  return (
+    <Section kicker="Local view" title={`Why row ${explanation.row_index}${explanation.entity_id ? ` (${explanation.entity_id})` : ""} got this prediction`}>
+      <KpiRow>
+        <Kpi label="Prediction" value={String(explanation.prediction)} tone={String(explanation.prediction).toLowerCase() === "yes" ? "bad" : "good"} />
+        {explanation.prediction_probability !== null && <Kpi label="Probability" value={pct(explanation.prediction_probability)} hint="of the predicted class" tone="info" />}
+        <Kpi label="Method" value={<span style={{ fontSize: "1rem" }}>{titleCase(explanation.method)}</span>} />
+        {explanation.predicted_value !== null && <Kpi label="Predicted value" value={String(explanation.predicted_value)} />}
+      </KpiRow>
+      <ChartCard wide title="Feature contributions for this row" height={Math.max(260, data.length * 30)}
+        subtitle={signed ? "Red pushes the prediction towards the positive class, teal pushes it away" : "Relative local importance (direction not available for this method)"}
+        insight={signed && up ? <>The biggest push towards the positive class comes from <b>{up}</b>{down ? <>; the biggest push away comes from <b>{down}</b></> : null}.</> : "Bars show which inputs mattered most for this specific row."}>
+        <ResponsiveContainer>
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 0 }}>
+            <CartesianGrid {...gridProps} horizontal={false} />
+            <XAxis type="number" {...axisProps} tickFormatter={(v) => Number(v).toFixed(2)} />
+            <YAxis type="category" dataKey="name" {...axisProps} width={230} interval={0} fontSize={11} />
+            <Tooltip {...tooltipProps} formatter={(v: number) => v.toFixed(4)} labelFormatter={(_, payload) => payload?.[0]?.payload?.full ?? ""} />
+            <ReferenceLine x={0} stroke={palette.axis} />
+            <Bar isAnimationActive={false} dataKey="value" radius={4} barSize={16}>
+              {data.map((d) => <Cell key={d.full} fill={!signed ? palette.primary : d.value >= 0 ? palette.red : palette.teal} />)}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </ChartCard>
+      {!signed && <Callout tone="info">These values show relative local importance only. They do not reliably show whether a feature increased or decreased the prediction.</Callout>}
+      {explanation.warnings.map((warning) => <Callout tone="warn" key={warning}>{warning}</Callout>)}
+    </Section>
+  );
 }

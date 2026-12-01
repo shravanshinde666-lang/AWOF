@@ -12,6 +12,8 @@ import type {
   PipelineExperimentResult,
   ResearchExperimentResult,
 } from "../types/experiment";
+import { PageHeader, StageGuide } from "../components/ui/kit";
+import { guides } from "../components/ui/guides";
 
 const PERFORMANCE_KEYS = {
   classification: ["f1", "accuracy", "precision", "recall", "roc_auc"],
@@ -316,8 +318,8 @@ export default function ResearchComparison() {
   return (
     <main className="page">
       <Link className="back-link" to={`/datasets/${datasetId}/business`}>Back to business intelligence</Link>
-      <h1>Research Comparison</h1>
-      <p>Compare a fixed, conventional pipeline with AWOF using the same configured dataset and deterministic split policy.</p>
+      <PageHeader stage="Stage 10 · Research" title="Research Comparison" subtitle="Compare a fixed, conventional pipeline with AWOF using the same configured dataset and a deterministic split policy." />
+      <StageGuide guide={guides.research} />
       <Link className="primary-link" to={`/datasets/${datasetId}/report`}>Open Final Report</Link>
 
       <section className="card">

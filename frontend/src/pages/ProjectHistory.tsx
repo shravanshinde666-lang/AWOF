@@ -7,6 +7,8 @@ import {
   type DatasetHistoryResponse,
   type DatasetMetadata,
 } from "../services/datasetService";
+import { PageHeader, StageGuide } from "../components/ui/kit";
+import { guides } from "../components/ui/guides";
 
 const stageLabels: Record<string, string> = {
   profile: "Dataset Intelligence",
@@ -51,11 +53,8 @@ export default function ProjectHistory() {
   if (!dataset || !history) return <main className="page route-loading" role="status">Loading project history...</main>;
 
   return <main className="page history-page">
-    <header className="page-hero">
-      <p className="eyebrow">PROJECT AUDIT TRAIL</p>
-      <h1>Project History</h1>
-      <p>{dataset.original_filename} · {dataset.rows.toLocaleString()} rows · {dataset.columns} columns</p>
-    </header>
+    <PageHeader stage="Audit trail" title="Project History" subtitle={`${dataset.original_filename} · ${dataset.rows.toLocaleString()} rows · ${dataset.columns} columns`} />
+    <StageGuide guide={guides.history} />
     <section className="stage-kpis">
       <article><span>Completed stages</span><strong>{history.stages.length}</strong><small>Persisted results</small></article>
       <article><span>Dataset type</span><strong>{dataset.file_type.toUpperCase()}</strong><small>Uploaded source</small></article>

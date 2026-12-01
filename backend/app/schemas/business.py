@@ -45,3 +45,4 @@ class BusinessIntelligenceResult(BaseModel):
     summary: CIPSSummary
     items: list[CIPSResultItem]
     warnings: list[str]
+    distribution: dict[str, Any] | None = None

@@ -14,6 +14,8 @@ import type {
   BusinessObjective,
   TargetCandidate,
 } from "../types/configuration";
+import { PageHeader, StageGuide } from "../components/ui/kit";
+import { guides } from "../components/ui/guides";
 
 function errorMessage(cause: unknown): string {
   if (cause instanceof AxiosError) {
@@ -78,9 +80,8 @@ export default function ConfigureAnalysis() {
   return (
     <main className="page configuration-page">
       <Link className="back-link" to={datasetId ? `/datasets/${datasetId}/intelligence` : "/upload"}>← Dataset Intelligence</Link>
-      <p className="eyebrow">AWOF</p>
-      <h1>Configure Analysis</h1>
-      <p>Choose a business objective first. AWOF then suggests a technical problem type based on your target choice.</p>
+      <PageHeader stage="Stage 02 · Problem framing" title="Configure Analysis" subtitle="Choose a business objective first. AWOF then infers the technical problem type from your target choice." />
+      <StageGuide guide={guides.configure} />
       {error && <p className="error-message" role="alert">{error}</p>}
 
       <section>

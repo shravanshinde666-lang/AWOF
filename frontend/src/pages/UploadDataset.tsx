@@ -6,6 +6,8 @@ import DatasetSummary from "../components/dataset/DatasetSummary";
 import DatasetUploader from "../components/dataset/DatasetUploader";
 import { type DatasetMetadata } from "../services/datasetService";
 import { generateProfile } from "../services/profileService";
+import { PageHeader, StageGuide } from "../components/ui/kit";
+import { guides } from "../components/ui/guides";
 
 export default function UploadDataset() {
   const [dataset, setDataset] = useState<DatasetMetadata | null>(null);
@@ -32,11 +34,8 @@ export default function UploadDataset() {
 
   return (
     <main className="page">
-      <header className="page-hero">
-        <p className="eyebrow">NEW ANALYSIS</p>
-        <h1>Bring your dataset to life.</h1>
-        <p>Upload a CSV or Excel file. AWOF will inspect it first, then shape an adaptive analytics workflow around its actual structure.</p>
-      </header>
+      <PageHeader stage="Start · Data ingestion" title="Upload a dataset" subtitle="Upload a CSV or Excel file. AWOF inspects it first, then shapes an adaptive analytics workflow around its actual structure." />
+      <StageGuide guide={guides.upload} />
       <DatasetUploader onUploaded={(uploadedDataset) => {
         setDataset(uploadedDataset);
         setAnalysisError(null);

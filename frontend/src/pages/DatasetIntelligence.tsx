@@ -5,6 +5,9 @@ import { Link, useParams } from "react-router-dom";
 import Loading from "../components/common/Loading";
 import VisualDashboard from "../components/dataset/VisualDashboard";
 import VisualizationAvailability from "../components/dataset/VisualizationAvailability";
+import TargetAnalysis from "../components/dataset/TargetAnalysis";
+import { Badge, PageHeader, StageGuide } from "../components/ui/kit";
+import { guides } from "../components/ui/guides";
 import { getDataset, type DatasetMetadata } from "../services/datasetService";
 import { getProfile, getVisualInsights, type VisualInsights } from "../services/profileService";
 import type {
@@ -542,24 +545,17 @@ export default function DatasetIntelligence() {
       case "correlations": return <CorrelationsSection profile={profile} />;
       case "distributions": return <DistributionsSection entries={entries} />;
       case "advanced": return <AdvancedEdaSection entries={entries} insights={insights} profile={profile} />;
-      default: return <><VisualDashboard profile={profile} dataset={dataset} insights={insights} /><VisualizationAvailability profile={profile} insights={insights} /><OverviewSection profile={profile} /></>;
+      default: return <><VisualDashboard profile={profile} dataset={dataset} insights={insights} /><TargetAnalysis profile={profile} insights={insights} /><OverviewSection profile={profile} /><VisualizationAvailability profile={profile} insights={insights} /></>;
     }
   })();
 
   return (
     <main className="page intelligence-page">
       <Link className="back-link" to="/upload">← Upload another dataset</Link>
-      <header className="intelligence-header">
-        <div>
-          <p className="eyebrow">AWOF</p>
-          <h1>Dataset Intelligence</h1>
-          <p>{dataset?.original_filename ?? "Uploaded dataset"}</p>
-        </div>
-        <div>
-          {profile && <p className="generated-at">Profile generated {formatGeneratedAt(profile.generated_at)}</p>}
-          {profile && datasetId && <Link className="primary-link configure-link" to={`/datasets/${encodeURIComponent(datasetId)}/configure`}>Configure Analysis</Link>}
-        </div>
-      </header>
+      <PageHeader stage="Stage 01 · Dataset intelligence (EDA)" title="Dataset Intelligence"
+        subtitle={<>{dataset?.original_filename ?? "Uploaded dataset"}{profile && <> · profiled {formatGeneratedAt(profile.generated_at)}</>}</>}
+        aside={profile && datasetId ? <><Badge tone="good">Profile complete</Badge><Link className="primary-link" style={{ margin: 0 }} to={`/datasets/${encodeURIComponent(datasetId)}/configure`}>Configure analysis →</Link></> : undefined} />
+      <StageGuide guide={guides.intelligence} />
 
       {loading && <Loading message="Loading dataset intelligence..." />}
 
