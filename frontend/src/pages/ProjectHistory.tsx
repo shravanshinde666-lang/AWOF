@@ -7,8 +7,8 @@ import {
   type DatasetHistoryResponse,
   type DatasetMetadata,
 } from "../services/datasetService";
-import { PageHeader, StageGuide } from "../components/ui/kit";
-import { guides } from "../components/ui/guides";
+import { PageHeader } from "../components/ui/kit";
+import { Icon } from "../components/ui/Icon";
 
 const stageLabels: Record<string, string> = {
   profile: "Dataset Intelligence",
@@ -49,26 +49,25 @@ export default function ProjectHistory() {
       .catch(cause => setError(cause instanceof Error ? cause.message : "Project history could not be loaded."));
   }, [datasetId]);
 
-  if (error) return <main className="page"><p className="error-message" role="alert">{error}</p></main>;
-  if (!dataset || !history) return <main className="page route-loading" role="status">Loading project history...</main>;
+  if (error) return <main className="page"><p className="error-message" role="alert"><Icon name="alert" size={16} />{error}</p></main>;
+  if (!dataset || !history) return <main className="page route-loading" role="status"><span className="spinner" />Loading</main>;
 
   return <main className="page history-page">
-    <PageHeader stage="Audit trail" title="Project History" subtitle={`${dataset.original_filename} · ${dataset.rows.toLocaleString()} rows · ${dataset.columns} columns`} />
-    <StageGuide guide={guides.history} />
+    <PageHeader stage="Audit trail" title="Project history" subtitle={`${dataset.original_filename} · ${dataset.rows.toLocaleString()} rows · ${dataset.columns} columns`} />
     <section className="stage-kpis">
-      <article><span>Completed stages</span><strong>{history.stages.length}</strong><small>Persisted results</small></article>
-      <article><span>Dataset type</span><strong>{dataset.file_type.toUpperCase()}</strong><small>Uploaded source</small></article>
-      <article><span>Latest activity</span><strong>{history.stages.length ? new Date(history.stages.at(-1)!.updated_at).toLocaleDateString() : "No activity"}</strong><small>Last persisted stage</small></article>
+      <article><span>Completed stages</span><strong>{history.stages.length}</strong></article>
+      <article><span>File type</span><strong>{dataset.file_type.toUpperCase()}</strong></article>
+      <article><span>Latest activity</span><strong>{history.stages.length ? new Date(history.stages.at(-1)!.updated_at).toLocaleDateString() : "—"}</strong></article>
     </section>
     <section className="dashboard-card">
-      <div className="section-heading"><div><p className="eyebrow">PERSISTED EVENTS</p><h2>Analysis timeline</h2></div><Link to={`/datasets/${datasetId}/report`}>Open final report →</Link></div>
+      <div className="section-heading"><div><p className="eyebrow">Events</p><h2>Timeline</h2></div><Link className="ui-link" to={`/datasets/${datasetId}/report`}><Icon name="report" size={16} />Final report</Link></div>
       {history.stages.length ? <ol className="history-timeline">
         {history.stages.map((item, index) => {
           const destination = stageRoutes[item.stage];
-          const content = <><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{stageLabels[item.stage] ?? item.stage.replaceAll("_", " ")}</strong><small>{new Date(item.updated_at).toLocaleString()}</small></div></>;
+          const content = <><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{stageLabels[item.stage] ?? item.stage.replaceAll("_", " ")}</strong><small>{new Date(item.updated_at).toLocaleString()}</small></div>{destination && <Icon name="chevronRight" size={16} />}</>;
           return <li key={`${item.stage}-${item.updated_at}`}>{destination ? <Link to={`/datasets/${datasetId}/${destination}`}>{content}</Link> : content}</li>;
         })}
-      </ol> : <p className="empty-state">No analysis stages have been persisted yet.</p>}
+      </ol> : <p className="empty-state">No stages yet.</p>}
     </section>
   </main>;
 }

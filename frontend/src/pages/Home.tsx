@@ -8,6 +8,7 @@ import {
   type DatasetSummaryResponse,
   type FinalReportResponse,
 } from "../services/datasetService";
+import { Icon } from "../components/ui/Icon";
 
 type AnyMap = Record<string, any>;
 
@@ -68,29 +69,32 @@ export default function Home() {
     ? `${profileSummary.missing_percentage.toFixed(3)}%`
     : null;
 
-  if (loading) return <main className="home-page route-loading" role="status">Loading project overview...</main>;
+  if (loading) return <main className="home-page route-loading" role="status"><span className="spinner" />Loading</main>;
 
   return <main className="home-page overview-page">
-    <header className="overview-header"><div><p className="eyebrow">ADAPTIVE ANALYTICS WORKSPACE</p><h1>Project Overview</h1><p>Actual persisted results from the latest analysis.</p></div><Link className="primary-link" to="/upload">+ New analysis</Link></header>
-    {error && <p className="error-message" role="alert">{error}</p>}
+    <header className="overview-header"><div><p className="eyebrow">Workspace</p><h1>Overview</h1></div></header>
+    {error && <p className="error-message" role="alert"><Icon name="alert" size={16} />{error}</p>}
     {current ? <>
       <section className="stage-kpis">
         <article><span>Rows</span><strong>{current.dataset.rows.toLocaleString()}</strong></article>
         <article><span>Columns</span><strong>{current.dataset.columns}</strong></article>
-        <article><span>Target</span><strong>{config?.target?.column ?? "Not configured"}</strong></article>
-        <article><span>Problem type</span><strong>{config?.problem_type ?? "Pending"}</strong></article>
-        <article><span>Missing</span><strong>{profileSummary ? `${profileSummary.missing_cells ?? 0}${missingPercentage ? ` (${missingPercentage})` : ""}` : "Pending"}</strong></article>
-        <article><span>Duplicates</span><strong>{profileSummary?.duplicate_rows ?? "Pending"}</strong></article>
+        <article><span>Target</span><strong>{config?.target?.column ?? "—"}</strong></article>
+        <article><span>Problem type</span><strong style={{ textTransform: "capitalize" }}>{config?.problem_type?.replaceAll("_", " ") ?? "—"}</strong></article>
+        <article><span>Missing cells</span><strong>{profileSummary ? (profileSummary.missing_cells ?? 0).toLocaleString() : "—"}</strong>{missingPercentage && <small>{missingPercentage}</small>}</article>
+        <article><span>Duplicate rows</span><strong>{profileSummary?.duplicate_rows ?? "—"}</strong></article>
       </section>
-      <section className="dashboard-card"><div className="section-heading"><div><p className="eyebrow">CURRENT ADAPTIVE WORKFLOW</p><h2>{current.dataset.original_filename}</h2></div><div className="overview-links"><Link to={`/datasets/${current.dataset.dataset_id}/history`}>View history</Link><Link to={`/datasets/${current.dataset.dataset_id}/intelligence`}>Open project →</Link></div></div><div className="overview-stage-grid">{workflowStages.map(([label, key]) => <article className={completedStages.has(key) ? "complete" : "pending"} key={key}><span>{completedStages.has(key) ? "✓" : "○"}</span><strong>{label}</strong><small>{completedStages.has(key) ? "Available" : "Not run"}</small></article>)}</div></section>
-      <section className="dashboard-grid dashboard-grid-primary overview-insights">
-        <article className="dashboard-card"><span className="card-kicker">ACSA</span><h3>Capability decisions</h3>{acsa?.summary ? <p><strong>{acsa.summary.run_count}</strong> run · {acsa.summary.optional_count} optional · {acsa.summary.skip_count} skip</p> : <p className="empty-state">Capability analysis not run.</p>}</article>
-        <article className="dashboard-card"><span className="card-kicker">BEST MODEL</span><h3>{evaluation?.best_model?.model_id?.replaceAll("_", " ") ?? "No evaluation yet"}</h3>{evaluation?.best_model && <p>{evaluation.best_model.why_selected}</p>}</article>
-        <article className="dashboard-card"><span className="card-kicker">EXPLAINABILITY</span><h3>{explainability?.explanation_method?.replaceAll("_", " ") ?? "Not generated"}</h3><p>{explainability?.global_importance?.[0]?.feature ? `Top feature: ${explainability.global_importance[0].feature}` : "Complete model evaluation first."}</p></article>
-        <article className="dashboard-card"><span className="card-kicker">CIPS</span><h3>{cipsSummary ? `${cipsSummary.immediate_count} immediate priorities` : "Not generated"}</h3><p>{cipsSummary ? `${cipsSummary.entities_scored} entities scored` : "Business priorities appear when applicable."}</p></article>
-        <article className="dashboard-card"><span className="card-kicker">RESEARCH</span><h3>{report?.research ? "Comparison available" : "Not run"}</h3><p>Fixed pipeline versus adaptive AWOF evidence.</p></article>
+      <section className="dashboard-card">
+        <div className="section-heading"><div><p className="eyebrow">Current analysis</p><h2>{current.dataset.original_filename}</h2></div><div className="overview-links"><Link className="ui-link" to={`/datasets/${current.dataset.dataset_id}/history`}><Icon name="history" size={16} />History</Link><Link className="primary-link" to={`/datasets/${current.dataset.dataset_id}/intelligence`}>Open<Icon name="arrowRight" size={16} /></Link></div></div>
+        <div className="overview-stage-grid">{workflowStages.map(([label, key]) => <article className={completedStages.has(key) ? "complete" : "pending"} key={key}><span>{completedStages.has(key) && <Icon name="check" size={14} />}</span><strong>{label}</strong><small>{completedStages.has(key) ? "Complete" : "Pending"}</small></article>)}</div>
       </section>
-    </> : <section className="hero-panel"><div className="hero-copy"><p className="eyebrow">NO PROJECT YET</p><h1>Make every workflow <em>fit the data.</em></h1><p className="subtitle">Upload a CSV or Excel dataset to begin.</p><Link className="primary-link" to="/upload">Start new analysis</Link></div></section>}
-    <section className="project-list"><h2>Recent projects</h2>{projects.map(project => <Link className="project-row" to={`/datasets/${project.dataset.dataset_id}/intelligence`} key={project.dataset.dataset_id}><span><strong>{project.dataset.original_filename}</strong><small>{project.dataset.rows.toLocaleString()} rows · {project.dataset.columns} columns</small></span><b>{project.stages.length} stages</b></Link>)}</section>
+      <section className="dashboard-grid overview-insights">
+        <article className="dashboard-card"><span className="card-kicker">Capabilities</span><h3>{acsa?.summary ? `${acsa.summary.run_count} run` : "—"}</h3>{acsa?.summary && <p>{acsa.summary.optional_count} optional · {acsa.summary.skip_count} skipped</p>}</article>
+        <article className="dashboard-card"><span className="card-kicker">Best model</span><h3>{evaluation?.best_model?.model_id?.replaceAll("_", " ") ?? "—"}</h3></article>
+        <article className="dashboard-card"><span className="card-kicker">Top feature</span><h3>{explainability?.global_importance?.[0]?.feature ?? "—"}</h3>{explainability?.explanation_method && <p style={{ textTransform: "capitalize" }}>{explainability.explanation_method.replaceAll("_", " ")}</p>}</article>
+        <article className="dashboard-card"><span className="card-kicker">Priorities</span><h3>{cipsSummary ? `${cipsSummary.immediate_count} immediate` : "—"}</h3>{cipsSummary && <p>{cipsSummary.entities_scored.toLocaleString()} scored</p>}</article>
+        <article className="dashboard-card"><span className="card-kicker">Research</span><h3>{report?.research ? "Available" : "—"}</h3></article>
+      </section>
+    </> : <section className="hero-panel"><span className="hero-mark"><Icon name="upload" size={24} /></span><h1>Start an analysis</h1><p className="subtitle">CSV, XLSX or XLS up to 50 MB</p><Link className="primary-link" to="/upload"><Icon name="plus" size={16} />New analysis</Link></section>}
+    {projects.length > 0 && <section className="project-list"><h2>Recent projects</h2>{projects.map(project => <Link className="project-row" to={`/datasets/${project.dataset.dataset_id}/intelligence`} key={project.dataset.dataset_id}><span><i className="file-icon"><Icon name="file" size={18} /></i><span><strong>{project.dataset.original_filename}</strong><small>{project.dataset.rows.toLocaleString()} rows · {project.dataset.columns} columns</small></span></span><b>{project.stages.length} stages<Icon name="chevronRight" size={16} /></b></Link>)}</section>}
   </main>;
 }

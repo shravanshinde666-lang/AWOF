@@ -13,7 +13,7 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
   const numeric = Object.entries(profile.columns).filter(([, c]) => c.numeric_statistics && c.distribution?.histogram?.counts?.length && !c.type_info.is_identifier_candidate);
 
   const histograms = (
-    <Section kicker="Distributions" title="Numeric feature distributions" description="Histograms with mean (dashed) and median (dotted). Use them to judge skewness and outliers.">
+    <Section kicker="Distributions" title="Numeric features">
       <ChartGrid>
         {numeric.slice(0, 6).map(([column, c]) => {
           const h = c.distribution!.histogram!;
@@ -23,11 +23,11 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
           const skew = typeof s.skewness === "number" ? s.skewness : null;
           return (
             <ChartCard key={column} title={column} subtitle={`${(c.distribution?.distribution_shape ?? "").replaceAll("_", " ").replace(" candidate", "")} · mean ${num(s.mean, 2)} · median ${num(s.median, 2)} · std ${num(s.standard_deviation, 2)}`}
-              insight={skew === null ? undefined : Math.abs(skew) < 0.5 ? "Roughly symmetric: mean ≈ median." : skew > 0 ? "Right-skewed: the mean is pulled above the median by large values. A log transform can help linear models." : "Left-skewed: the mean sits below the median."}>
+              >
               <ResponsiveContainer>
                 <BarChart data={data} margin={{ top: 8, right: 8, left: -10, bottom: 0 }} barCategoryGap={1}>
                   <CartesianGrid {...gridProps} vertical={false} />
-                  <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={24} />
+                  <XAxis dataKey="label" {...axisProps} interval={Math.max(0, Math.ceil(data.length / 6) - 1)} />
                   <YAxis {...axisProps} />
                   <Tooltip {...tooltipProps} labelFormatter={(l) => `${column} ≥ ${l}`} />
                   <Bar isAnimationActive={false} dataKey="count" fill={palette.primary} />
@@ -43,7 +43,7 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
   );
 
   if (!insights?.target || !rates.length) {
-    return <>{histograms}<Callout tone="info" title="Target analysis">Configure a target column (stage 02) to see churn drivers and hypothesis tests here.</Callout></>;
+    return <>{histograms}<Callout tone="info">No target configured.</Callout></>;
   }
 
   const positive = insights.positive_class ?? "positive";
@@ -60,10 +60,9 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
 
   return (
     <>
-      <Section kicker="Target analysis" title={`What separates ${target} = ${positive} from the rest?`} description={`Overall ${target} rate: ${overall.toFixed(1)}%. Every chart below compares groups against this baseline.`}>
+      <Section kicker="Target analysis" title={`${target} = ${positive}`} aside={<Badge tone="info">Overall rate {overall.toFixed(1)}%</Badge>}>
         <ChartGrid>
-          <ChartCard title={`Target balance: ${target}`} subtitle="Class distribution of the target variable" height={280}
-            insight={`${overall.toFixed(1)}% positive. The classes are imbalanced, so accuracy alone is misleading; AWOF evaluates recall, F1 and ROC-AUC.`}>
+          <ChartCard title="Class balance" subtitle={target} height={280}>
             <ResponsiveContainer>
               <PieChart>
                 <Pie isAnimationActive={false} data={donut} dataKey="count" nameKey="label" innerRadius="55%" outerRadius="80%" paddingAngle={2} label={({ label, percentage }) => `${label}: ${percentage.toFixed(1)}%`}>
@@ -73,7 +72,7 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
               </PieChart>
             </ResponsiveContainer>
           </ChartCard>
-          <ChartCard title="Churn drivers ranked by strength" subtitle="Cramér's V from a chi-square test (0 = no link, 1 = perfect). Grey = not significant (p ≥ 0.05)" height={Math.max(280, ranking.length * 24)}
+          <ChartCard title="Driver strength" subtitle="Cramér's V · muted = p ≥ 0.05" height={Math.max(280, ranking.length * 24)}
             insight={<>Strongest drivers: <b>{top3}</b>.{notSignificant.length ? <> No significant link: <b>{notSignificant.join(", ")}</b>.</> : null}</>}>
             <ResponsiveContainer>
               <BarChart data={ranking} layout="vertical" margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
@@ -87,7 +86,7 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
-          <ChartCard wide title={`${target} rate by ${current.feature}`} subtitle="Red bars are above the overall rate (dashed line). Pick any feature below." height={300}
+          <ChartCard wide title={`${target} rate by ${current.feature}`} height={300}
             insight={highest && lowest ? <><b>{current.feature} = {highest.category}</b> has a {highest.rate.toFixed(1)}% {target} rate, against {lowest.rate.toFixed(1)}% for <b>{lowest.category}</b> ({(highest.rate / Math.max(0.1, lowest.rate)).toFixed(1)}× higher). χ² p-value = {fmtP(current.p_value)}.</> : undefined}>
             <ResponsiveContainer>
               <BarChart data={categoryData} margin={{ top: 16, right: 16, left: -8, bottom: 0 }}>
@@ -95,8 +94,8 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
                 <XAxis dataKey="category" {...axisProps} interval={0} />
                 <YAxis {...axisProps} tickFormatter={(v) => `${v}%`} />
                 <Tooltip {...tooltipProps} formatter={(v: number, _n, p) => [`${v.toFixed(1)}% (${(p?.payload?.count ?? 0).toLocaleString()} customers)`, `${target} rate`]} />
-                <ReferenceLine y={overall} stroke={palette.axis} strokeDasharray="5 5" label={{ value: `overall ${overall.toFixed(1)}%`, fill: palette.axis, fontSize: 11, position: "insideTopRight" }} />
-                <Bar isAnimationActive={false} dataKey="rate" radius={[6, 6, 0, 0]} maxBarSize={90} label={{ position: "top", fill: "#e2e8f0", fontSize: 12, formatter: (v: number) => `${v.toFixed(0)}%` }}>
+                <ReferenceLine y={overall} stroke={palette.axis} strokeDasharray="5 5" label={{ value: `overall ${overall.toFixed(1)}%`, fill: palette.label, fontSize: 11, position: "insideTopRight" }} />
+                <Bar isAnimationActive={false} dataKey="rate" radius={[6, 6, 0, 0]} maxBarSize={90} label={{ position: "top", fill: "#000000", fontSize: 12, formatter: (v: number) => `${v.toFixed(0)}%` }}>
                   {categoryData.map((d) => <Cell key={d.category} fill={d.rate > overall ? palette.red : palette.teal} />)}
                 </Bar>
               </BarChart>
@@ -106,23 +105,18 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
         <div className="ui-segmented feature-picker">{rates.map((r) => <button type="button" key={r.feature} className={r.feature === current.feature ? "active" : ""} onClick={() => setSelected(r.feature)}>{r.feature}</button>)}</div>
       </Section>
 
-      <Section kicker="Statistical inference" title="Hypothesis tests: are these differences real?" description="EDA suggests patterns; hypothesis tests check they are not due to chance (significance level α = 0.05).">
+      <Section kicker="Statistical inference" title="Hypothesis tests" aside={<Badge>α = 0.05</Badge>}>
         <div className="ui-stack">
           <div className="ui-table-wrap">
             <table className="ui-table">
               <thead><tr><th>Categorical feature</th><th>χ²</th><th>dof</th><th>p-value</th><th>Cramér's V</th><th>Decision</th></tr></thead>
               <tbody>{rates.map((r) => (
                 <tr key={r.feature}><th>{r.feature}</th><td>{num(r.chi2, 1)}</td><td>{r.dof ?? "—"}</td><td>{fmtP(r.p_value)}</td><td>{num(r.cramers_v, 3)}</td>
-                  <td>{r.p_value === undefined ? "—" : r.p_value < 0.05 ? <Badge tone="good">Reject H₀: related</Badge> : <Badge>Fail to reject: no link</Badge>}</td></tr>
+                  <td>{r.p_value === undefined ? "—" : r.p_value < 0.05 ? <Badge tone="good">Reject H₀</Badge> : <Badge>Fail to reject</Badge>}</td></tr>
               ))}</tbody>
             </table>
           </div>
-          <div className="ui-chart-grid">
-            <div>
-            <Callout tone="info" title="Chi-square test of independence">
-              H₀: the feature and {target} are independent. A p-value below 0.05 means we reject H₀, so the feature is associated with {target}.
-              Cramér's V measures <i>how strong</i> the association is, because with thousands of rows even tiny effects can be "significant".
-            </Callout>
+          <div>
             {(insights.numeric_target_comparison ?? []).length > 0 && (
               <div className="ui-table-wrap">
                 <table className="ui-table">
@@ -134,10 +128,6 @@ export default function TargetAnalysis({ profile, insights }: { profile: Dataset
                 </table>
               </div>
             )}
-            </div>
-            <div>
-            <Callout tone="info" title="Why Mann-Whitney U?">The numeric features are not normally distributed (see the histograms), so we use this non-parametric test instead of a t-test. H₀: both groups come from the same distribution.</Callout>
-            </div>
           </div>
         </div>
       </Section>

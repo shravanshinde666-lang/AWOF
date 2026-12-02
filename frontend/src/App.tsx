@@ -28,7 +28,7 @@ export default function App() {
           <Sidebar />
           <div className="app-content">
             <Navbar />
-            <Suspense fallback={<main className="page route-loading" role="status">Loading workspace...</main>}>
+            <Suspense fallback={<main className="page route-loading" role="status"><span className="spinner" />Loading</main>}>
               <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/upload" element={<UploadDataset />} />

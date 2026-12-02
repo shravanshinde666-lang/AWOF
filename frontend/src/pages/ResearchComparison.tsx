@@ -12,8 +12,8 @@ import type {
   PipelineExperimentResult,
   ResearchExperimentResult,
 } from "../types/experiment";
-import { PageHeader, StageGuide } from "../components/ui/kit";
-import { guides } from "../components/ui/guides";
+import { Callout, Kpi, PageHeader, Section } from "../components/ui/kit";
+import { Icon } from "../components/ui/Icon";
 
 const PERFORMANCE_KEYS = {
   classification: ["f1", "accuracy", "precision", "recall", "roc_auc"],
@@ -67,62 +67,27 @@ function bestModelName(pipeline: PipelineExperimentResult): string {
   return best ? (best.label ?? best.model_id) : "N/A";
 }
 
-function ComparisonBar({
-  label,
-  baseline,
-  awof,
-  unit,
-}: {
-  label: string;
-  baseline: MeasuredValue | undefined;
-  awof: MeasuredValue | undefined;
-  unit: string;
-}) {
+function ComparisonBar({ label, baseline, awof, unit }: { label: string; baseline: MeasuredValue | undefined; awof: MeasuredValue | undefined; unit: string }) {
   const baselineValue = measuredMean(baseline);
   const awofValue = measuredMean(awof);
   const maximum = Math.max(baselineValue ?? 0, awofValue ?? 0, 1);
   const width = (value: number | null) => value === null ? "0%" : `${(value / maximum) * 100}%`;
-
   return (
     <section className="card">
       <h3>{label}</h3>
-      <div className="importance-row">
-        <span>Fixed</span>
-        <div className="importance-track"><span style={{ width: width(baselineValue) }} /></div>
-        <small>{formatMeasured(baseline, unit)}</small>
-      </div>
-      <div className="importance-row">
-        <span>AWOF</span>
-        <div className="importance-track"><span style={{ width: width(awofValue) }} /></div>
-        <small>{formatMeasured(awof, unit)}</small>
-      </div>
+      <div className="importance-row"><span>Fixed</span><div className="importance-track"><span style={{ width: width(baselineValue) }} /></div><small>{formatMeasured(baseline, unit)}</small></div>
+      <div className="importance-row"><span>AWOF</span><div className="importance-track"><span style={{ width: width(awofValue) }} /></div><small>{formatMeasured(awof, unit)}</small></div>
     </section>
   );
 }
 
-function CountComparisonBar({
-  label,
-  baseline,
-  awof,
-}: {
-  label: string;
-  baseline: number;
-  awof: number;
-}) {
+function CountComparisonBar({ label, baseline, awof }: { label: string; baseline: number; awof: number }) {
   const maximum = Math.max(baseline, awof, 1);
   return (
     <section className="card">
       <h3>{label}</h3>
-      <div className="importance-row">
-        <span>Fixed</span>
-        <div className="importance-track"><span style={{ width: `${(baseline / maximum) * 100}%` }} /></div>
-        <small>{baseline}</small>
-      </div>
-      <div className="importance-row">
-        <span>AWOF</span>
-        <div className="importance-track"><span style={{ width: `${(awof / maximum) * 100}%` }} /></div>
-        <small>{awof}</small>
-      </div>
+      <div className="importance-row"><span>Fixed</span><div className="importance-track"><span style={{ width: `${(baseline / maximum) * 100}%` }} /></div><small>{baseline}</small></div>
+      <div className="importance-row"><span>AWOF</span><div className="importance-track"><span style={{ width: `${(awof / maximum) * 100}%` }} /></div><small>{awof}</small></div>
     </section>
   );
 }
@@ -130,111 +95,61 @@ function CountComparisonBar({
 function ResultView({ result }: { result: ResearchExperimentResult }) {
   const { baseline, awof, comparison } = result;
   const metricKeys = PERFORMANCE_KEYS[result.problem_type];
+  const runtime = (p: PipelineExperimentResult) => includeRunStatistic(p.timings_ms.overall, p.run_statistics?.timings_ms?.overall);
+  const memory = (p: PipelineExperimentResult) => includeRunStatistic(p.resources.peak_python_memory_mb, p.run_statistics?.resources?.peak_python_memory_mb);
 
   return (
     <>
-      <section className="card">
-        <h2>Experiment Result</h2>
-        <p>
-          Dataset: {result.dataset_name} - Problem Type: {result.problem_type} - Benchmark runs: {result.metadata.runs}
-        </p>
-        <p>
-          Objective: {result.objective}{result.target ? ` - Target: ${result.target}` : ""}
-        </p>
-        <p>Experiment ID: {result.experiment_id}</p>
-      </section>
+      <div className="ui-kpi-row">
+        <Kpi label="Modules avoided" value={comparison.module_reduction_count} hint={formatPercent(comparison.module_reduction_percentage)} tone="good" />
+        <Kpi label="Models avoided" value={comparison.model_reduction_count} hint={formatPercent(comparison.model_reduction_percentage)} tone="good" />
+        <Kpi label="Time difference" value={`${formatNumber(comparison.execution_time_difference_ms, 0)} ms`} hint={formatPercent(comparison.execution_time_reduction_percentage)} tone="info" />
+        <Kpi label="Memory difference" value={`${formatNumber(comparison.memory_difference_mb, 1)} MB`} hint={formatPercent(comparison.memory_reduction_percentage)} tone="info" />
+        <Kpi label={`${comparison.performance.metric} difference`} value={formatNumber(comparison.performance.difference)} hint={comparison.performance.direction} tone="warn" />
+      </div>
 
-      <section className="card">
-        <h2>Fixed Pipeline vs AWOF</h2>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr><th>Metric</th><th>Fixed Pipeline</th><th>AWOF</th></tr>
-            </thead>
+      <Section kicker={`${result.dataset_name} · ${result.metadata.runs} runs`} title="Fixed pipeline vs AWOF">
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead><tr><th>Measure</th><th>Fixed pipeline</th><th>AWOF</th></tr></thead>
             <tbody>
-              <tr><th>Modules Executed</th><td>{baseline.workflow_modules.executed}</td><td>{awof.workflow_modules.executed}</td></tr>
-              <tr><th>Models Trained</th><td>{baseline.models.trained}</td><td>{awof.models.trained}</td></tr>
-              <tr><th>Execution Time</th><td>{formatMeasured(includeRunStatistic(baseline.timings_ms.overall, baseline.run_statistics?.timings_ms?.overall), "ms")}</td><td>{formatMeasured(includeRunStatistic(awof.timings_ms.overall, awof.run_statistics?.timings_ms?.overall), "ms")}</td></tr>
-              <tr><th>Peak Python Memory</th><td>{formatMeasured(includeRunStatistic(baseline.resources.peak_python_memory_mb, baseline.run_statistics?.resources?.peak_python_memory_mb), "MB")}</td><td>{formatMeasured(includeRunStatistic(awof.resources.peak_python_memory_mb, awof.run_statistics?.resources?.peak_python_memory_mb), "MB")}</td></tr>
-              <tr><th>Primary Performance ({comparison.performance.metric})</th><td>{formatNumber(comparison.performance.baseline)}</td><td>{formatNumber(comparison.performance.awof)}</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="card">
-        <h2>Efficiency Indicators</h2>
-        <div className="summary-grid">
-          <article className="summary-card"><strong>Modules Avoided</strong><span>{comparison.module_reduction_count} ({formatPercent(comparison.module_reduction_percentage)})</span></article>
-          <article className="summary-card"><strong>Models Avoided</strong><span>{comparison.model_reduction_count} ({formatPercent(comparison.model_reduction_percentage)})</span></article>
-          <article className="summary-card"><strong>Time Difference</strong><span>{formatNumber(comparison.execution_time_difference_ms, 2)} ms ({formatPercent(comparison.execution_time_reduction_percentage)})</span></article>
-          <article className="summary-card"><strong>Memory Difference</strong><span>{formatNumber(comparison.memory_difference_mb, 2)} MB ({formatPercent(comparison.memory_reduction_percentage)})</span></article>
-          <article className="summary-card"><strong>Performance Difference</strong><span>{formatNumber(comparison.performance.difference)} ({comparison.performance.direction})</span></article>
-        </div>
-      </section>
-
-      <section className="card">
-        <h2>Workflow Modules</h2>
-        <div className="table-scroll">
-          <table>
-            <thead><tr><th>Measure</th><th>Fixed Pipeline</th><th>AWOF</th></tr></thead>
-            <tbody>
-              <tr><th>Considered</th><td>{baseline.workflow_modules.considered}</td><td>{awof.workflow_modules.considered}</td></tr>
-              <tr><th>Selected</th><td>{baseline.workflow_modules.selected ?? "N/A"}</td><td>{awof.workflow_modules.selected ?? "N/A"}</td></tr>
-              <tr><th>Pruned</th><td>{baseline.workflow_modules.pruned ?? "N/A"}</td><td>{awof.workflow_modules.pruned ?? "N/A"}</td></tr>
-              <tr><th>Executed</th><td>{baseline.workflow_modules.executed}</td><td>{awof.workflow_modules.executed}</td></tr>
-            </tbody>
-          </table>
-        </div>
-        {awof.workflow_modules.ids?.length ? <p>AWOF executed: {awof.workflow_modules.ids.join(", ")}</p> : null}
-      </section>
-
-      <section className="card">
-        <h2>Models</h2>
-        <p><strong>Fixed trained:</strong> {modelNames(baseline)}</p>
-        <p><strong>AWOF trained:</strong> {modelNames(awof)}</p>
-        <p><strong>Fixed best model:</strong> {bestModelName(baseline)}</p>
-        <p><strong>AWOF best model:</strong> {bestModelName(awof)}</p>
-      </section>
-
-      <section className="card">
-        <h2>Performance Details</h2>
-        <div className="table-scroll">
-          <table>
-            <thead><tr><th>Metric</th><th>Fixed Pipeline</th><th>AWOF</th></tr></thead>
-            <tbody>
+              <tr><th>Modules considered</th><td>{baseline.workflow_modules.considered}</td><td>{awof.workflow_modules.considered}</td></tr>
+              <tr><th>Modules selected</th><td>{baseline.workflow_modules.selected ?? "—"}</td><td>{awof.workflow_modules.selected ?? "—"}</td></tr>
+              <tr><th>Modules pruned</th><td>{baseline.workflow_modules.pruned ?? "—"}</td><td>{awof.workflow_modules.pruned ?? "—"}</td></tr>
+              <tr><th>Modules executed</th><td>{baseline.workflow_modules.executed}</td><td>{awof.workflow_modules.executed}</td></tr>
+              <tr><th>Models trained</th><td>{baseline.models.trained}</td><td>{awof.models.trained}</td></tr>
+              <tr><th>Execution time</th><td>{formatMeasured(runtime(baseline), "ms")}</td><td>{formatMeasured(runtime(awof), "ms")}</td></tr>
+              <tr><th>Peak Python memory</th><td>{formatMeasured(memory(baseline), "MB")}</td><td>{formatMeasured(memory(awof), "MB")}</td></tr>
               {metricKeys.map((metric) => (
-                <tr key={metric}>
-                  <th>{metric.replaceAll("_", " ")}</th>
-                  <td>{formatNumber(baseline.best_metrics[metric])}</td>
-                  <td>{formatNumber(awof.best_metrics[metric])}</td>
-                </tr>
+                <tr key={metric}><th style={{ textTransform: "capitalize" }}>{metric.replaceAll("_", " ")}</th><td>{formatNumber(baseline.best_metrics[metric])}</td><td>{formatNumber(awof.best_metrics[metric])}</td></tr>
               ))}
+              <tr><th>Best model</th><td>{bestModelName(baseline)}</td><td>{bestModelName(awof)}</td></tr>
             </tbody>
           </table>
         </div>
-      </section>
+      </Section>
 
-      <h2>Measured Comparisons</h2>
-      <ComparisonBar label="Mean Runtime" baseline={includeRunStatistic(baseline.timings_ms.overall, baseline.run_statistics?.timings_ms?.overall)} awof={includeRunStatistic(awof.timings_ms.overall, awof.run_statistics?.timings_ms?.overall)} unit="ms" />
-      <ComparisonBar label="Mean Peak Python Memory" baseline={includeRunStatistic(baseline.resources.peak_python_memory_mb, baseline.run_statistics?.resources?.peak_python_memory_mb)} awof={includeRunStatistic(awof.resources.peak_python_memory_mb, awof.run_statistics?.resources?.peak_python_memory_mb)} unit="MB" />
-      <CountComparisonBar label="Models Trained" baseline={baseline.models.trained} awof={awof.models.trained} />
-      <CountComparisonBar label="Modules Executed" baseline={baseline.workflow_modules.executed} awof={awof.workflow_modules.executed} />
+      <Section kicker="Measured" title="Resource comparison">
+        <div className="compare-grid">
+          <ComparisonBar label="Mean runtime" baseline={runtime(baseline)} awof={runtime(awof)} unit="ms" />
+          <ComparisonBar label="Mean peak memory" baseline={memory(baseline)} awof={memory(awof)} unit="MB" />
+          <CountComparisonBar label="Models trained" baseline={baseline.models.trained} awof={awof.models.trained} />
+          <CountComparisonBar label="Modules executed" baseline={baseline.workflow_modules.executed} awof={awof.workflow_modules.executed} />
+        </div>
+      </Section>
 
-      <section className="card">
-        <h2>Research Interpretation</h2>
-        {comparison.factual_statements.length ? (
-          <ul>{comparison.factual_statements.map((statement) => <li key={statement}>{statement}</li>)}</ul>
-        ) : <p>No interpretation was generated; the measured values above are shown directly.</p>}
-        <p>These observations describe this experiment only. They do not establish statistical significance.</p>
-      </section>
+      <div className="compare-models">
+        <div><span>Fixed pipeline models</span><b>{modelNames(baseline)}</b></div>
+        <div><span>AWOF models</span><b>{modelNames(awof)}</b></div>
+      </div>
 
-      {result.warnings.length > 0 && (
-        <section className="card">
-          <h2>Experiment Warnings</h2>
-          <ul>{result.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
-        </section>
+      {comparison.factual_statements.length > 0 && (
+        <Section kicker="Findings" title="Observations">
+          <ul className="fact-list">{comparison.factual_statements.map((statement) => <li key={statement}>{statement}</li>)}</ul>
+        </Section>
       )}
+
+      {result.warnings.map((warning) => <Callout tone="warn" key={warning}>{warning}</Callout>)}
     </>
   );
 }
@@ -267,7 +182,7 @@ export default function ResearchComparison() {
         const latestResult = await getExperiment(latest.experiment_id);
         if (active) setResult(latestResult);
       } catch {
-        if (active) setError("Previous research experiments could not be loaded. You can run a new comparison.");
+        if (active) setError("Saved experiments could not be loaded.");
       } finally {
         if (active) setLoadingResult(false);
       }
@@ -295,7 +210,7 @@ export default function ResearchComparison() {
       const refreshedHistory = await getDatasetExperiments(datasetId);
       setHistory(refreshedHistory);
     } catch {
-      setError("The research comparison could not be completed. Confirm that the dataset has been profiled and configured, then try again.");
+      setError("The comparison could not be completed.");
     } finally {
       setRunning(false);
     }
@@ -317,41 +232,33 @@ export default function ResearchComparison() {
 
   return (
     <main className="page">
-      <Link className="back-link" to={`/datasets/${datasetId}/business`}>Back to business intelligence</Link>
-      <PageHeader stage="Stage 10 · Research" title="Research Comparison" subtitle="Compare a fixed, conventional pipeline with AWOF using the same configured dataset and a deterministic split policy." />
-      <StageGuide guide={guides.research} />
-      <Link className="primary-link" to={`/datasets/${datasetId}/report`}>Open Final Report</Link>
+      <PageHeader stage="Stage 10 · Research" title="Research comparison"
+        aside={<Link className="ui-link" to={`/datasets/${datasetId}/report`}><Icon name="report" size={16} />Final report</Link>} />
 
       <section className="card">
-        <h2>Run Fixed vs AWOF Experiment</h2>
-        <form onSubmit={submit}>
+        <form className="research-form" onSubmit={submit}>
           <label className="select-field">
-            Benchmark Runs
+            <span>Benchmark runs</span>
             <input type="number" min="1" max="10" step="1" value={runs} onChange={(event) => setRuns(event.target.value)} disabled={running} />
           </label>
           <label className="select-field">
-            Experiment Name (optional)
-            <input type="text" value={experimentName} onChange={(event) => setExperimentName(event.target.value)} disabled={running} />
+            <span>Experiment name</span>
+            <input type="text" placeholder="Optional" value={experimentName} onChange={(event) => setExperimentName(event.target.value)} disabled={running} />
           </label>
-          <p>Multiple benchmark runs may take longer because fresh models are retrained for each run.</p>
-          <button type="submit" disabled={running}>{running ? "Running research experiment..." : "Run Fixed vs AWOF Experiment"}</button>
+          {history.length > 0 && (
+            <label className="select-field">
+              <span>Saved experiments</span>
+              <select value={selectedExperimentId} onChange={(event) => void selectExperiment(event.target.value)} disabled={running || loadingResult}>
+                {history.map((experiment) => <option value={experiment.experiment_id} key={experiment.experiment_id}>{experiment.dataset_name} · {new Date(experiment.timestamp).toLocaleString()}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="submit" disabled={running}>{running ? "Running…" : <><Icon name="research" size={16} />Run experiment</>}</button>
         </form>
       </section>
 
-      {history.length > 0 && (
-        <section className="card">
-          <h2>Saved Experiments</h2>
-          <label className="select-field">
-            Load a result
-            <select value={selectedExperimentId} onChange={(event) => void selectExperiment(event.target.value)} disabled={running || loadingResult}>
-              {history.map((experiment) => <option value={experiment.experiment_id} key={experiment.experiment_id}>{experiment.dataset_name} - {experiment.problem_type} - {experiment.timestamp}</option>)}
-            </select>
-          </label>
-        </section>
-      )}
-
-      {error && <p className="error-message">{error}</p>}
-      {loadingResult && <p>Loading research experiment...</p>}
+      {error && <p className="error-message"><Icon name="alert" size={16} />{error}</p>}
+      {loadingResult && <p className="route-loading"><span className="spinner" />Loading</p>}
       {result && !loadingResult && <ResultView result={result} />}
     </main>
   );

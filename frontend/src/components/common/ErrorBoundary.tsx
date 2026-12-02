@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Icon } from "../ui/Icon";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -26,13 +27,12 @@ export default class ErrorBoundary extends Component<
   public render(): ReactNode {
     if (this.state.hasError) {
       return <main className="error-boundary" role="alert">
-        <span className="error-boundary-mark">!</span>
-        <p className="eyebrow">INTERFACE RECOVERY</p>
+        <span className="error-boundary-mark"><Icon name="alert" size={22} /></span>
         <h1>Something went wrong</h1>
         <p>{this.state.message}</p>
         <div>
-          <button type="button" onClick={() => window.location.reload()}>Retry page</button>
-          <a className="primary-link error-boundary-home" href="/">Return to overview</a>
+          <button type="button" onClick={() => window.location.reload()}>Reload</button>
+          <a className="primary-link error-boundary-home" href="/">Overview</a>
         </div>
       </main>;
     }

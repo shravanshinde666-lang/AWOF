@@ -1,6 +1,7 @@
 import { type ChangeEvent, type DragEvent, useState } from "react";
 import { AxiosError } from "axios";
 import { type DatasetMetadata, uploadDataset } from "../../services/datasetService";
+import { Icon } from "../ui/Icon";
 
 interface Props { onUploaded: (dataset: DatasetMetadata) => void; }
 const maxSize = 50 * 1024 * 1024;
@@ -35,12 +36,14 @@ export default function DatasetUploader({ onUploaded }: Props) {
   };
   return <section className="uploader">
     <label className="drop-zone" htmlFor="dataset-file" onDragOver={(event) => event.preventDefault()} onDrop={(event: DragEvent<HTMLLabelElement>) => { event.preventDefault(); select(event.dataTransfer.files[0]); }}>
-      Select or drop a dataset file
+      <span className="drop-icon"><Icon name="upload" size={22} /></span>
+      <strong>Drop a file or browse</strong>
+      <small>CSV, XLSX, XLS · up to 50 MB</small>
       <input id="dataset-file" type="file" accept=".csv,.xlsx,.xls" onChange={(event: ChangeEvent<HTMLInputElement>) => select(event.target.files?.[0])} />
     </label>
-    {file && <p>Selected: {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)</p>}
-    <button type="button" onClick={upload} disabled={!file || uploading}>{uploading ? "Uploading dataset..." : "Upload Dataset"}</button>
-    {message && <p className="success-message">{message}</p>}
-    {error && <p className="error-message" role="alert">{error}</p>}
+    {file && <p className="selected-file"><Icon name="file" size={16} />{file.name}<small>{(file.size / 1024 / 1024).toFixed(2)} MB</small></p>}
+    <button type="button" onClick={upload} disabled={!file || uploading}>{uploading ? "Uploading…" : <><Icon name="upload" size={16} />Upload</>}</button>
+    {message && <p className="success-message"><Icon name="check" size={16} />{message}</p>}
+    {error && <p className="error-message" role="alert"><Icon name="alert" size={16} />{error}</p>}
   </section>;
 }

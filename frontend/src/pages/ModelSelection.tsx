@@ -3,8 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getRecommendations, getTrainingJob, recommendModels, startTrainingJob } from "../services/modelService";
 import type { AMRAResult, ModelRecommendation, TrainingJobStatus } from "../types/model";
-import { Badge, Callout, ChartCard, ChartGrid, Kpi, KpiRow, PageHeader, Section, StageGuide, axisProps, gridProps, palette, pct, titleCase, tooltipProps } from "../components/ui/kit";
-import { guides } from "../components/ui/guides";
+import { Badge, Callout, ChartCard, ChartGrid, Kpi, KpiRow, PageHeader, Section, axisProps, gridProps, palette, pct, titleCase, tooltipProps } from "../components/ui/kit";
+import { Icon } from "../components/ui/Icon";
 
 const SIGNAL_LABELS: Record<string, string> = {
   row_count: "Rows", feature_count: "Features", numeric_feature_count: "Numeric features",
@@ -57,7 +57,7 @@ export default function ModelSelection() {
   }
 
   if (error && !recommendations) return <main className="page"><Callout tone="bad">{error}</Callout></main>;
-  if (!recommendations) return <main className="page route-loading">Generating adaptive model recommendations…</main>;
+  if (!recommendations) return <main className="page route-loading"><span className="spinner" />Scoring models</main>;
   const recommended = recommendations.models.filter((model) => model.decision === "recommended");
   const other = recommendations.models.filter((model) => model.decision !== "recommended");
   const training = job?.status === "queued" || job?.status === "running";
@@ -67,22 +67,19 @@ export default function ModelSelection() {
 
   return (
     <main className="page models-page">
-      <PageHeader stage="Stage 06 · AMRA" title="Adaptive Model Recommendation"
-        subtitle="Every candidate model is scored for suitability from the dataset's signals before any training happens."
+      <PageHeader stage="Stage 06 · AMRA" title="Model recommendation"
         aside={<Badge tone="info">{titleCase(recommendations.problem_type)}</Badge>} />
-      <StageGuide guide={guides.models} />
 
       <KpiRow>
-        <Kpi label="Candidates scored" value={recommendations.summary.models_evaluated} hint="compatible with the problem type" />
-        <Kpi label="Recommended" value={recommendations.summary.models_recommended} hint={`top ${recommendations.summary.top_k} will be trained`} tone="good" />
-        <Kpi label="Incompatible" value={recommendations.incompatible_models.length} hint="wrong problem type, excluded" />
+        <Kpi label="Candidates scored" value={recommendations.summary.models_evaluated} />
+        <Kpi label="Recommended" value={recommendations.summary.models_recommended} hint={`top ${recommendations.summary.top_k} trained`} tone="good" />
+        <Kpi label="Incompatible" value={recommendations.incompatible_models.length} />
         <Kpi label="Top suitability" value={pct(chart[0]?.score, 0)} hint={chart[0]?.name} tone="info" />
       </KpiRow>
 
-      <Section kicker="Ranking" title="Suitability scores" description="Scores are estimates from data characteristics. Real performance is measured in Evaluation.">
+      <Section kicker="Ranking" title="Suitability scores">
         <ChartGrid>
-          <ChartCard title="AMRA suitability by model" subtitle="Teal = recommended for training" height={300}
-            insight={`${chart[0]?.name} fits this data best. Training only the top models saves time without losing the best candidate.`}>
+          <ChartCard title="Suitability by model" subtitle="Dark = recommended" height={300}>
             <ResponsiveContainer>
               <BarChart data={chart} layout="vertical" margin={{ top: 4, right: 24, left: 12, bottom: 0 }}>
                 <CartesianGrid {...gridProps} horizontal={false} />
@@ -96,7 +93,7 @@ export default function ModelSelection() {
             </ResponsiveContainer>
           </ChartCard>
           <article className="ui-chart">
-            <header><h3>Dataset signals AMRA used</h3><p>The evidence behind the scores</p></header>
+            <header><h3>Dataset signals</h3></header>
             <div className="signal-list">
               {signals.map(([key, value]) => <div key={key}><span>{SIGNAL_LABELS[key]}</span><b>{typeof value === "boolean" ? (value ? "Yes" : "No") : typeof value === "number" && !Number.isInteger(value) ? value.toFixed(2) : String(value)}</b></div>)}
             </div>
@@ -104,19 +101,19 @@ export default function ModelSelection() {
         </ChartGrid>
       </Section>
 
-      <Section kicker="Selected" title="Recommended models" description="These will be trained with leakage-safe pipelines and compared on the same test set.">
+      <Section kicker="Selected" title="Recommended models">
         <div className="cap-grid">{recommended.map((model) => <ModelCard key={model.model_id} model={model} />)}</div>
       </Section>
 
-      {training && job && <section className="training-progress" aria-live="polite"><div><strong>{job.message}</strong><span>{job.completed_models} of {job.total_models} models complete</span></div><div className="capability-bar"><span style={{ width: `${progress}%` }} /></div></section>}
+      {training && job && <section className="training-progress" aria-live="polite"><div><strong>{job.message}</strong><span>{job.completed_models} / {job.total_models}</span></div><div className="capability-bar"><span style={{ width: `${progress}%` }} /></div></section>}
       {job?.status === "failed" && <Callout tone="bad">{job.error ?? job.message}</Callout>}
       {error && <Callout tone="bad">{error}</Callout>}
       <div className="ui-actions">
-        <button type="button" onClick={train} disabled={training}>{training ? "Training in progress…" : "Train recommended models →"}</button>
+        <button type="button" onClick={train} disabled={training}>{training ? "Training…" : <>Train recommended models<Icon name="arrowRight" size={16} /></>}</button>
       </div>
 
       {other.length > 0 && (
-        <Section kicker="Not selected" title="Other candidates" description="Scored but not trained, either because of a lower suitability score or because the package is unavailable.">
+        <Section kicker="Not selected" title="Other candidates">
           <div className="cap-grid">{other.map((model) => <ModelCard key={model.model_id} model={model} />)}</div>
         </Section>
       )}

@@ -3,11 +3,11 @@ import { Link, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { generateBusinessPriority, getBusinessPriority } from "../services/businessService";
 import type { BusinessPriorityResult, CIPSResultItem } from "../types/business";
-import { Badge, Callout, ChartCard, ChartGrid, Kpi, KpiRow, PageHeader, Section, StageGuide, axisProps, gridProps, palette, pct, titleCase, tooltipProps } from "../components/ui/kit";
-import { guides } from "../components/ui/guides";
+import { Badge, Callout, ChartCard, ChartGrid, Kpi, KpiRow, PageHeader, Section, axisProps, gridProps, palette, pct, titleCase, tooltipProps } from "../components/ui/kit";
+import { Icon } from "../components/ui/Icon";
 
 const LEVELS = ["immediate", "high", "medium", "monitor"] as const;
-const levelColor: Record<string, string> = { immediate: palette.red, high: "#fb923c", medium: palette.amber, monitor: palette.slate };
+const levelColor: Record<string, string> = { immediate: palette.red, high: palette.amber, medium: palette.sky, monitor: palette.slate };
 const levelTone = { immediate: "bad", high: "bad", medium: "warn", monitor: "default" } as const;
 
 function histogram(values: number[], bins: number, min: number, max: number) {
@@ -34,9 +34,9 @@ export default function BusinessIntelligence() {
   }, [filter, result, search, sort]);
   const visible = items.slice(page * 15, page * 15 + 15);
 
-  if (error) return <main className="page"><PageHeader stage="Stage 09 · CIPS" title="Customer Priorities" /><Callout tone="warn">{error}</Callout></main>;
-  if (!result) return <main className="page route-loading">Generating business priorities…</main>;
-  if (result.applicability === "not_applicable") return <main className="page"><PageHeader stage="Stage 09 · CIPS" title="Customer Priorities" /><Callout tone="info" title="Not applicable">{result.warnings.join(" ")}</Callout></main>;
+  if (error) return <main className="page"><PageHeader stage="Stage 09 · CIPS" title="Customer priorities" /><Callout tone="warn">{error}</Callout></main>;
+  if (!result) return <main className="page route-loading"><span className="spinner" />Scoring customers</main>;
+  if (result.applicability === "not_applicable") return <main className="page"><PageHeader stage="Stage 09 · CIPS" title="Customer priorities" /><Callout tone="info" title="Not applicable">{result.warnings.join(" ")}</Callout></main>;
 
   const all = result.items;
   const s = result.summary;
@@ -65,14 +65,13 @@ export default function BusinessIntelligence() {
 
   return (
     <main className="page business-page">
-      <PageHeader stage="Stage 09 · CIPS" title="Customer Priorities"
-        subtitle={`${s.entities_scored.toLocaleString()} customers ranked by predicted risk${valueSource ? ` and business value (${valueSource})` : ""}.`}
+      <PageHeader stage="Stage 09 · CIPS" title="Customer priorities"
+        subtitle={`${s.entities_scored.toLocaleString()} customers · risk${valueSource ? ` × value (${valueSource})` : ""}`}
         aside={<Badge tone={result.applicability === "applicable" ? "good" : "warn"}>{titleCase(result.applicability)}</Badge>} />
-      <StageGuide guide={guides.business} />
 
       <KpiRow>
         <Kpi label="Customers scored" value={s.entities_scored.toLocaleString()} />
-        <Kpi label="Act now (immediate + high)" value={urgent.toLocaleString()} hint={pct(urgent / Math.max(1, s.entities_scored))} tone="bad" />
+        <Kpi label="Act now" value={urgent.toLocaleString()} hint={pct(urgent / Math.max(1, s.entities_scored))} tone="bad" />
         <Kpi label="Medium" value={s.medium_count.toLocaleString()} tone="warn" />
         <Kpi label="Monitor" value={s.monitor_count.toLocaleString()} />
         <Kpi label="Predicted churners" value={predictedPositive.toLocaleString()} hint={`avg risk ${pct(avgRisk)}`} tone="info" />
@@ -81,24 +80,23 @@ export default function BusinessIntelligence() {
       {topItem && (
         <section className="ui-hero-card">
           <div>
-            <p className="ui-kicker">Highest priority customer</p>
+            <p className="ui-kicker">Top priority</p>
             <h2>{topItem.entity_id ?? `Row ${topItem.row_index}`}</h2>
             <p>{topItem.top_reasons.join(" · ")}</p>
-            <p className="ui-hero-line"><b>Recommended action:</b> {topItem.recommended_action}</p>
+            <p className="ui-hero-line">{topItem.recommended_action}</p>
           </div>
           <KpiRow>
-            <Kpi label="CIPS score" value={topItem.cips_score.toFixed(1)} hint="out of 100" tone="bad" />
+            <Kpi label="CIPS" value={topItem.cips_score.toFixed(1)} hint="/ 100" tone="bad" />
             <Kpi label="Churn risk" value={pct(topItem.risk_probability)} tone="bad" />
-            <Kpi label="Business value" value={pct(topItem.signals.business_value)} hint="relative to all customers" tone="info" />
+            <Kpi label="Business value" value={pct(topItem.signals.business_value)} tone="info" />
             <Kpi label="Priority" value={titleCase(topItem.priority_level)} />
           </KpiRow>
         </section>
       )}
 
-      <Section kicker="Portfolio view" title="Where the risk sits" description="Each chart uses every scored customer.">
+      <Section kicker="Portfolio" title="Risk distribution">
         <ChartGrid>
-          <ChartCard title="Priority levels" subtitle="Share of customers in each action band"
-            insight={`${pct(urgent / Math.max(1, s.entities_scored))} of customers need action now; the rest can be monitored or handled by standard campaigns.`}>
+          <ChartCard title="Priority levels">
             <ResponsiveContainer>
               <PieChart>
                 <Pie isAnimationActive={false} data={counts} dataKey="value" nameKey="name" innerRadius="50%" outerRadius="78%" paddingAngle={2} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
@@ -108,26 +106,24 @@ export default function BusinessIntelligence() {
               </PieChart>
             </ResponsiveContainer>
           </ChartCard>
-          <ChartCard title="Predicted churn-risk distribution" subtitle="Number of customers per 5% risk band"
-            insight="Most customers sit at low risk. The right-hand tail is the group the retention team should focus on.">
+          <ChartCard title="Predicted risk" subtitle="Customers per 5% band">
             <ResponsiveContainer>
               <BarChart data={riskHist} margin={{ top: 22, right: 8, left: -8, bottom: 0 }}>
                 <CartesianGrid {...gridProps} vertical={false} />
                 <XAxis dataKey="label" {...axisProps} interval={3} />
                 <YAxis {...axisProps} />
                 <Tooltip {...tooltipProps} labelFormatter={(l) => `Risk from ${l}`} />
-                <ReferenceLine x="50%" stroke={palette.red} strokeDasharray="4 4" label={{ value: "0.5 threshold", fill: palette.red, fontSize: 11, position: "top" }} />
+                <ReferenceLine x="50%" stroke={palette.red} strokeDasharray="4 4" label={{ value: "0.5", fill: palette.red, fontSize: 11, position: "top" }} />
                 <Bar isAnimationActive={false} dataKey="count" radius={[4, 4, 0, 0]}>{riskHist.map((d) => <Cell key={d.label} fill={d.from >= 0.5 ? palette.red : palette.primary} />)}</Bar>
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
-          <ChartCard wide title="Risk vs business value" height={380} subtitle="Each dot is a customer (evenly sampled). Top-right = high risk and high value, so act first."
-            insight="Customers in the top-right quadrant are both likely to leave and valuable. CIPS ranks them highest, which is where retention budget has the biggest return.">
+          <ChartCard wide title="Risk vs business value" height={380} subtitle="Sampled customers">
             <ResponsiveContainer>
               <ScatterChart margin={{ top: 8, right: 16, left: 0, bottom: 16 }}>
                 <CartesianGrid {...gridProps} />
-                <XAxis type="number" dataKey="x" domain={[0, 1]} {...axisProps} tickFormatter={(v) => `${Math.round(v * 100)}%`} label={{ value: "Business value (relative)", position: "insideBottom", offset: -8, fill: palette.axis, fontSize: 12 }} />
-                <YAxis type="number" dataKey="y" domain={[0, 1]} {...axisProps} tickFormatter={(v) => `${Math.round(v * 100)}%`} label={{ value: "Churn risk", angle: -90, position: "insideLeft", fill: palette.axis, fontSize: 12 }} />
+                <XAxis type="number" dataKey="x" domain={[0, 1]} {...axisProps} tickFormatter={(v) => `${Math.round(v * 100)}%`} label={{ value: "Business value (relative)", position: "insideBottom", offset: -8, fill: palette.label, fontSize: 12 }} />
+                <YAxis type="number" dataKey="y" domain={[0, 1]} {...axisProps} tickFormatter={(v) => `${Math.round(v * 100)}%`} label={{ value: "Churn risk", angle: -90, position: "insideLeft", fill: palette.label, fontSize: 12 }} />
                 <ZAxis range={[18, 18]} />
                 <ReferenceLine x={0.5} stroke={palette.slate} strokeDasharray="4 4" />
                 <ReferenceLine y={0.5} stroke={palette.slate} strokeDasharray="4 4" />
@@ -137,7 +133,7 @@ export default function BusinessIntelligence() {
               </ScatterChart>
             </ResponsiveContainer>
           </ChartCard>
-          <ChartCard title="CIPS score distribution" subtitle="0–100, higher = contact sooner">
+          <ChartCard title="CIPS distribution" subtitle="0–100">
             <ResponsiveContainer>
               <BarChart data={cipsHist} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
                 <CartesianGrid {...gridProps} vertical={false} />
@@ -148,8 +144,7 @@ export default function BusinessIntelligence() {
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
-          <ChartCard title="How CIPS is weighted" subtitle="Weights are normalised over the signals found in this dataset"
-            insight={s.signals_missing.length ? `Signals not found in this dataset (${s.signals_missing.map(titleCase).join(", ")}) were dropped and the remaining weights re-normalised.` : "All business signals were available."}>
+          <ChartCard title="CIPS weights" subtitle={s.signals_missing.length ? `Unavailable: ${s.signals_missing.map(titleCase).join(", ")}` : undefined}>
             <ResponsiveContainer>
               <BarChart data={weights} layout="vertical" margin={{ top: 8, right: 24, left: 12, bottom: 0 }}>
                 <CartesianGrid {...gridProps} horizontal={false} />
@@ -163,12 +158,12 @@ export default function BusinessIntelligence() {
         </ChartGrid>
       </Section>
 
-      <Section kicker="Action list" title="Prioritised customers" description={`Top ${all.length.toLocaleString()} customers by CIPS · ${items.length.toLocaleString()} match the current filter.`}
+      <Section kicker={`${items.length.toLocaleString()} of ${all.length.toLocaleString()}`} title="Prioritised customers"
         aside={<div className="table-tools-v2">
-          <input className="ui-select" placeholder="Search customer ID" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
+          <input className="ui-select" placeholder="Customer ID" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
           <select className="ui-select" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(0); }}><option value="all">All priorities</option>{LEVELS.map((v) => <option key={v} value={v}>{titleCase(v)}</option>)}</select>
           <select className="ui-select" value={sort} onChange={(e) => setSort(e.target.value)}><option value="cips">Sort by CIPS</option><option value="risk">Sort by risk</option></select>
-          <button type="button" className="ui-secondary" onClick={exportCsv}>Export CSV</button>
+          <button type="button" className="ui-secondary" onClick={exportCsv}><Icon name="download" size={16} />CSV</button>
         </div>}>
         <div className="ui-table-wrap">
           <table className="ui-table">
@@ -187,11 +182,11 @@ export default function BusinessIntelligence() {
             </tbody>
           </table>
         </div>
-        <div className="pagination"><button type="button" className="ui-secondary" disabled={page === 0} onClick={() => setPage((v) => v - 1)}>← Previous</button><span>Page {page + 1} of {Math.max(1, Math.ceil(items.length / 15))}</span><button type="button" className="ui-secondary" disabled={(page + 1) * 15 >= items.length} onClick={() => setPage((v) => v + 1)}>Next →</button></div>
+        <div className="pagination"><button type="button" className="ui-secondary" disabled={page === 0} onClick={() => setPage((v) => v - 1)}><Icon name="arrowLeft" size={16} />Previous</button><span>{page + 1} /  {Math.max(1, Math.ceil(items.length / 15))}</span><button type="button" className="ui-secondary" disabled={(page + 1) * 15 >= items.length} onClick={() => setPage((v) => v + 1)}>Next<Icon name="arrowRight" size={16} /></button></div>
       </Section>
 
       {result.warnings.map((w) => <Callout tone="warn" key={w}>{w}</Callout>)}
-      <div className="ui-actions"><Link className="primary-link" to={`/datasets/${datasetId}/research`}>Run research comparison →</Link></div>
+      <div className="ui-actions"><Link className="primary-link" to={`/datasets/${datasetId}/research`}>Research comparison<Icon name="arrowRight" size={16} /></Link></div>
     </main>
   );
 }

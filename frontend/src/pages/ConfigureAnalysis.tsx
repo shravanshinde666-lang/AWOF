@@ -14,8 +14,8 @@ import type {
   BusinessObjective,
   TargetCandidate,
 } from "../types/configuration";
-import { PageHeader, StageGuide } from "../components/ui/kit";
-import { guides } from "../components/ui/guides";
+import { PageHeader } from "../components/ui/kit";
+import { Icon } from "../components/ui/Icon";
 
 function errorMessage(cause: unknown): string {
   if (cause instanceof AxiosError) {
@@ -75,21 +75,19 @@ export default function ConfigureAnalysis() {
     }
   };
 
-  if (loading) return <main className="page"><Loading message="Loading analysis configuration..." /></main>;
+  if (loading) return <main className="page"><Loading /></main>;
 
   return (
     <main className="page configuration-page">
-      <Link className="back-link" to={datasetId ? `/datasets/${datasetId}/intelligence` : "/upload"}>← Dataset Intelligence</Link>
-      <PageHeader stage="Stage 02 · Problem framing" title="Configure Analysis" subtitle="Choose a business objective first. AWOF then infers the technical problem type from your target choice." />
-      <StageGuide guide={guides.configure} />
-      {error && <p className="error-message" role="alert">{error}</p>}
+      <PageHeader stage="Stage 02 · Problem framing" title="Configure analysis" />
+      {error && <p className="error-message" role="alert"><Icon name="alert" size={16} />{error}</p>}
 
       <section>
-        <h2>Choose Business Objective</h2>
+        <h2>Business objective</h2>
         <div className="objective-grid">
           {objectives.map((item) => (
             <button type="button" key={item.id} className={objectiveId === item.id ? "objective-card selected" : "objective-card"} onClick={() => { setObjectiveId(item.id); setTargetColumn(""); setConfiguration(null); }}>
-              <strong>{item.label}</strong><span>{item.description}</span><small>Target: {item.target_requirement}</small>
+              <strong>{item.label}</strong><span>{item.description}</span><small>Target {item.target_requirement}</small>
             </button>
           ))}
         </div>
@@ -97,16 +95,13 @@ export default function ConfigureAnalysis() {
 
       {objective && (
         <section className="configuration-panel">
-          <h2>Select Target Column</h2>
+          <h2>Target column</h2>
           {objective.target_requirement === "none" ? (
-            <p>Target column is not required for customer segmentation. Technical problem: <strong>Clustering</strong>.</p>
+            <p>Not required · <strong>Clustering</strong></p>
           ) : (
             <>
-              <p>{objective.target_requirement === "optional"
-                ? "A numerical target can be selected for prediction, or you may continue with business analysis."
-                : "A target column is required for this objective."}</p>
               <label className="select-field" htmlFor="target-column">
-                <span>Target column</span>
+                <span>Column</span>
                 <select id="target-column" value={targetColumn} onChange={(event) => setTargetColumn(event.target.value)}>
                   <option value="">{objective.target_requirement === "optional" ? "No target selected" : "Select a target"}</option>
                   {candidates.map((candidate) => <option key={candidate.column} value={candidate.column}>{candidate.column} — {candidate.target_suitability}</option>)}
@@ -115,20 +110,20 @@ export default function ConfigureAnalysis() {
               {selectedTarget && <article className="target-details">
                 <h3>{selectedTarget.column}</h3>
                 <p>{humanize(selectedTarget.detected_type)} · {selectedTarget.unique_count} unique values · {selectedTarget.missing_percentage.toFixed(2)}% missing</p>
-                <p>Suitability: <strong>{humanize(selectedTarget.target_suitability)}</strong></p>
-                <p>Suggested task: <strong>{humanize(selectedTarget.suggested_problem_type)}</strong></p>
+                <p>Suitability <strong>{humanize(selectedTarget.target_suitability)}</strong></p>
+                <p>Suggested task <strong>{humanize(selectedTarget.suggested_problem_type)}</strong></p>
                 {selectedTarget.reasons.map((reason) => <p key={reason}>{reason}</p>)}
-                {selectedTarget.warnings.map((warning) => <p className="configuration-warning" key={warning}>Warning: {warning}</p>)}
+                {selectedTarget.warnings.map((warning) => <p className="configuration-warning" key={warning}><Icon name="alert" size={16} />{warning}</p>)}
               </article>}
             </>
           )}
           <section className="confirmation-box">
-            <h3>Analysis Configuration</h3>
-            <p>Objective: {objective.label}</p>
-            <p>Target: {objective.target_requirement === "none" ? "Not required" : targetColumn || "Not selected"}</p>
-            <p>Technical problem: {objective.target_requirement === "none" ? "Clustering" : selectedTarget ? humanize(selectedTarget.suggested_problem_type) : objective.target_requirement === "optional" && !targetColumn ? "Business Analysis" : "Pending target selection"}</p>
+            <h3>Summary</h3>
+            <p>Objective <strong>{objective.label}</strong></p>
+            <p>Target <strong>{objective.target_requirement === "none" ? "Not required" : targetColumn || "—"}</strong></p>
+            <p>Problem type <strong>{objective.target_requirement === "none" ? "Clustering" : selectedTarget ? humanize(selectedTarget.suggested_problem_type) : objective.target_requirement === "optional" && !targetColumn ? "Business Analysis" : "—"}</strong></p>
           </section>
-          <button type="button" onClick={() => void save()} disabled={!canSave}>{saving ? "Saving configuration..." : "Save Configuration"}</button>
+          <button type="button" onClick={() => void save()} disabled={!canSave}>{saving ? "Saving…" : <><Icon name="check" size={16} />Save configuration</>}</button>
         </section>
       )}
       {configuration && <ConfigurationSummary configuration={configuration} />}

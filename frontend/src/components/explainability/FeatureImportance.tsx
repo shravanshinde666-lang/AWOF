@@ -16,11 +16,10 @@ export default function FeatureImportance({ items }: { items: FeatureImportanceI
   const hasDirection = items.some((item) => item.direction);
 
   return (
-    <Section kicker="Global view" title="What drives the model's predictions" description={`${items.length} model inputs ranked by influence.`}>
+    <Section kicker="Global view" title="Feature importance" aside={<span className="ui-badge">{items.length} inputs</span>}>
       <ChartGrid>
-        <ChartCard title="Top 15 model inputs" height={460}
-          subtitle={hasDirection ? "Red increases the predicted risk, teal decreases it" : "Longer bar = stronger influence"}
-          insight={`"${top[0]?.full}" is the single strongest input. Encoded categories appear as separate inputs (e.g. Contract_Month-to-month).`}>
+        <ChartCard title="Top 15 inputs" height={460}
+          subtitle={hasDirection ? "Crimson raises risk · navy lowers it" : undefined}>
           <ResponsiveContainer>
             <BarChart data={top} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 0 }}>
               <CartesianGrid {...gridProps} horizontal={false} />
@@ -33,8 +32,7 @@ export default function FeatureImportance({ items }: { items: FeatureImportanceI
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
-        <ChartCard title="Importance by original column" subtitle="One-hot columns summed back into their source feature" height={460}
-          insight={`${groupedData[0]?.name} alone accounts for ${((groupedData[0]?.share ?? 0) * 100).toFixed(0)}% of the total importance among the top features.`}>
+        <ChartCard title="By source column" subtitle="One-hot columns combined" height={460}>
           <ResponsiveContainer>
             <BarChart data={groupedData} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 0 }}>
               <CartesianGrid {...gridProps} horizontal={false} />

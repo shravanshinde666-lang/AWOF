@@ -11,16 +11,16 @@ export default function ShapChart({ explanation }: { explanation: LocalExplanati
   const down = explanation.top_negative_factors[0]?.feature;
 
   return (
-    <Section kicker="Local view" title={`Why row ${explanation.row_index}${explanation.entity_id ? ` (${explanation.entity_id})` : ""} got this prediction`}>
+    <Section kicker="Local view" title={`Row ${explanation.row_index}${explanation.entity_id ? ` · ${explanation.entity_id}` : ""}`}>
       <KpiRow>
         <Kpi label="Prediction" value={String(explanation.prediction)} tone={String(explanation.prediction).toLowerCase() === "yes" ? "bad" : "good"} />
-        {explanation.prediction_probability !== null && <Kpi label="Probability" value={pct(explanation.prediction_probability)} hint="of the predicted class" tone="info" />}
-        <Kpi label="Method" value={<span style={{ fontSize: "1rem" }}>{titleCase(explanation.method)}</span>} />
+        {explanation.prediction_probability !== null && <Kpi label="Probability" value={pct(explanation.prediction_probability)} tone="info" />}
+        <Kpi label="Method" value={<span style={{ fontSize: "16px" }}>{titleCase(explanation.method)}</span>} />
         {explanation.predicted_value !== null && <Kpi label="Predicted value" value={String(explanation.predicted_value)} />}
       </KpiRow>
-      <ChartCard wide title="Feature contributions for this row" height={Math.max(260, data.length * 30)}
-        subtitle={signed ? "Red pushes the prediction towards the positive class, teal pushes it away" : "Relative local importance (direction not available for this method)"}
-        insight={signed && up ? <>The biggest push towards the positive class comes from <b>{up}</b>{down ? <>; the biggest push away comes from <b>{down}</b></> : null}.</> : "Bars show which inputs mattered most for this specific row."}>
+      <ChartCard wide title="Feature contributions" height={Math.max(260, data.length * 30)}
+        subtitle={signed ? "Crimson toward positive class · navy away" : "Relative local importance"}
+        insight={signed && up ? <>Strongest push up: <b>{up}</b>{down ? <> · strongest push down: <b>{down}</b></> : null}</> : undefined}>
         <ResponsiveContainer>
           <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 0 }}>
             <CartesianGrid {...gridProps} horizontal={false} />
@@ -34,7 +34,6 @@ export default function ShapChart({ explanation }: { explanation: LocalExplanati
           </BarChart>
         </ResponsiveContainer>
       </ChartCard>
-      {!signed && <Callout tone="info">These values show relative local importance only. They do not reliably show whether a feature increased or decreased the prediction.</Callout>}
       {explanation.warnings.map((warning) => <Callout tone="warn" key={warning}>{warning}</Callout>)}
     </Section>
   );

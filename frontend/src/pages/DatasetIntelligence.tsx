@@ -4,10 +4,9 @@ import { Link, useParams } from "react-router-dom";
 
 import Loading from "../components/common/Loading";
 import VisualDashboard from "../components/dataset/VisualDashboard";
-import VisualizationAvailability from "../components/dataset/VisualizationAvailability";
 import TargetAnalysis from "../components/dataset/TargetAnalysis";
-import { Badge, PageHeader, StageGuide } from "../components/ui/kit";
-import { guides } from "../components/ui/guides";
+import { Badge, PageHeader } from "../components/ui/kit";
+import { Icon } from "../components/ui/Icon";
 import { getDataset, type DatasetMetadata } from "../services/datasetService";
 import { getProfile, getVisualInsights, type VisualInsights } from "../services/profileService";
 import type {
@@ -129,8 +128,7 @@ function OverviewSection({ profile }: { profile: DatasetProfile }) {
     <section className="intelligence-section" aria-labelledby="overview-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Dataset summary</p>
-          <h2 id="overview-heading">Overview</h2>
+          <h2 id="overview-heading">Profile summary</h2>
         </div>
         <p>{formatNumber(summary.total_cells, 0)} total cells</p>
       </div>
@@ -142,7 +140,7 @@ function OverviewSection({ profile }: { profile: DatasetProfile }) {
           </article>
         ))}
       </div>
-      <div className="quality-signals" aria-label="Data quality signals">
+      <div className="quality-signals">
         {qualitySignals.map(([label, value]) => (
           <p key={label}><span>{label}</span><strong>{formatNumber(value, 0)}</strong></p>
         ))}
@@ -156,10 +154,8 @@ function ColumnTypesSection({ entries }: { entries: ProfileColumnEntry[] }) {
     <section className="intelligence-section" aria-labelledby="columns-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Automatic detection</p>
           <h2 id="columns-heading">Column types and cardinality</h2>
         </div>
-        <p>Type detection is heuristic and should be reviewed in context.</p>
       </div>
       <div className="table-scroll">
         <table>
@@ -203,7 +199,7 @@ function StatisticsSection({ entries }: { entries: ProfileColumnEntry[] }) {
   const numericEntries = entries.filter(({ profile }) => profile.numeric_statistics !== null);
 
   if (numericEntries.length === 0) {
-    return <EmptySection title="Statistical summary" message="No numerical columns were detected for statistical profiling." />;
+    return <EmptySection title="Statistical summary" message="No numerical columns." />;
   }
 
   const statisticValue = (statistics: NumericStatistics, key: keyof NumericStatistics) => {
@@ -222,10 +218,8 @@ function StatisticsSection({ entries }: { entries: ProfileColumnEntry[] }) {
     <section className="intelligence-section" aria-labelledby="statistics-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Measures of center and spread</p>
           <h2 id="statistics-heading">Statistical summary</h2>
         </div>
-        <p>Values are rounded for display only.</p>
       </div>
       <div className="table-scroll">
         <table>
@@ -258,10 +252,8 @@ function MissingValuesSection({ entries }: { entries: ProfileColumnEntry[] }) {
     <section className="intelligence-section" aria-labelledby="missing-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Detection only</p>
           <h2 id="missing-heading">Missing values</h2>
         </div>
-        <p>No imputation or cleaning has been applied.</p>
       </div>
       <div className="table-scroll">
         <table>
@@ -294,17 +286,15 @@ function MissingValuesSection({ entries }: { entries: ProfileColumnEntry[] }) {
 function OutliersSection({ entries }: { entries: ProfileColumnEntry[] }) {
   const outlierEntries = entries.filter(({ profile }) => profile.outliers !== null);
   if (outlierEntries.length === 0) {
-    return <EmptySection title="Outlier detection" message="No numerical columns were suitable for IQR outlier analysis." />;
+    return <EmptySection title="Outlier detection" message="No numerical columns." />;
   }
 
   return (
     <section className="intelligence-section" aria-labelledby="outliers-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Detection only</p>
           <h2 id="outliers-heading">Outlier detection</h2>
         </div>
-        <p>Outliers are detected using the IQR method; no values were removed.</p>
       </div>
       <div className="table-scroll">
         <table>
@@ -336,17 +326,16 @@ function CorrelationsSection({ profile }: { profile: DatasetProfile }) {
     .sort((left, right) => Math.abs(right.correlation ?? 0) - Math.abs(left.correlation ?? 0));
 
   if (pairs.length === 0) {
-    return <EmptySection title="Correlation analysis" message="No valid numerical correlation pairs were available for this dataset." />;
+    return <EmptySection title="Correlation analysis" message="No correlation pairs." />;
   }
 
   return (
     <section className="intelligence-section" aria-labelledby="correlations-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">{humanize(profile.correlations.method)} correlation</p>
+          <p className="eyebrow">{humanize(profile.correlations.method)}</p>
           <h2 id="correlations-heading">Numerical correlations</h2>
         </div>
-        <p>Correlation describes association, not causation.</p>
       </div>
       <div className="table-scroll">
         <table>
@@ -370,7 +359,7 @@ function CorrelationsSection({ profile }: { profile: DatasetProfile }) {
 function Histogram({ distribution }: { distribution: DistributionInfo }) {
   const histogram = distribution.histogram;
   if (!histogram || histogram.counts.length === 0) {
-    return <p className="empty-state">Histogram data is not available for this column.</p>;
+    return <p className="empty-state">No histogram data.</p>;
   }
   const maxCount = Math.max(...histogram.counts, 1);
 
@@ -406,7 +395,7 @@ function DistributionsSection({ entries }: { entries: ProfileColumnEntry[] }) {
   }, [distributionEntries, selectedColumn]);
 
   if (distributionEntries.length === 0) {
-    return <EmptySection title="Distribution analysis" message="No numerical columns with histogram data were available." />;
+    return <EmptySection title="Distribution analysis" message="No numerical columns." />;
   }
 
   const selected = distributionEntries.find(({ typeInfo }) => typeInfo.column === selectedColumn) ?? distributionEntries[0];
@@ -417,18 +406,16 @@ function DistributionsSection({ entries }: { entries: ProfileColumnEntry[] }) {
     <section className="intelligence-section" aria-labelledby="distributions-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Aggregated histogram</p>
           <h2 id="distributions-heading">Distribution analysis</h2>
         </div>
-        <p>Histogram bins are calculated from the uploaded dataset.</p>
       </div>
       <label className="select-field" htmlFor="distribution-column">
-        <span>Select numerical column</span>
+        <span>Column</span>
         <select id="distribution-column" value={selected.typeInfo.column} onChange={(event) => setSelectedColumn(event.target.value)}>
           {distributionEntries.map(({ typeInfo }) => <option key={typeInfo.column} value={typeInfo.column}>{typeInfo.column}</option>)}
         </select>
       </label>
-      <p className="distribution-shape">Observed shape: <strong>{humanize(distribution.distribution_shape)}</strong></p>
+      <p className="distribution-shape">Shape: <strong>{humanize(distribution.distribution_shape)}</strong></p>
       <Histogram distribution={distribution} />
     </section>
   );
@@ -452,10 +439,8 @@ function AdvancedEdaSection({ entries, insights, profile }: { entries: ProfileCo
     <section className="intelligence-section" aria-labelledby="advanced-eda-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">DATA-AWARE DIAGNOSTICS</p>
           <h2 id="advanced-eda-heading">Advanced exploratory analysis</h2>
         </div>
-        <p>Only diagnostics supported by the uploaded dataset are shown.</p>
       </div>
 
       {numeric.length > 0 ? <div className="table-scroll"><table>
@@ -463,23 +448,23 @@ function AdvancedEdaSection({ entries, insights, profile }: { entries: ProfileCo
         <tbody>{numeric.map(({ column, statistics, outliers }) => <tr key={column}>
           <td><code>{column}</code></td><td>{formatNumber(statistics.skewness, 3)}</td><td>{formatNumber(statistics.kurtosis, 3)}</td>
           <td>{humanize(entries.find((entry) => entry.typeInfo.column === column)?.profile.distribution?.distribution_shape)}</td>
-          <td><span className="type-badge">{normality(statistics)}</span></td><td>{outliers ? `${formatNumber(outliers.outlier_count, 0)} (${formatPercent(outliers.outlier_percentage)})` : "â€”"}</td>
+          <td><span className="type-badge">{normality(statistics)}</span></td><td>{outliers ? `${formatNumber(outliers.outlier_count, 0)} (${formatPercent(outliers.outlier_percentage)})` : "—"}</td>
         </tr>)}</tbody>
-      </table></div> : <p className="empty-state">Not applicable: numerical diagnostics require at least one numerical feature.</p>}
+      </table></div> : <p className="empty-state">No numerical features.</p>}
 
       <div className="advanced-eda-grid">
         <article><h3>Categorical concentration</h3>{categorical.length ? <ul>{categorical.slice(0, 6).map(({ typeInfo, profile }) => {
           const top = profile.categorical_statistics?.top_values[0];
           return <li key={typeInfo.column}><code>{typeInfo.column}</code><span>{top ? `${formatValue(top.value)} (${formatPercent(top.percentage)})` : "No values"}</span></li>;
-        })}</ul> : <p className="empty-state">Not applicable: no categorical features were detected.</p>}</article>
+        })}</ul> : <p className="empty-state">No categorical features.</p>}</article>
         <article><h3>Target diagnostics</h3>{insights?.target ? <ul>
           <li><span>Configured target</span><strong>{insights.target}</strong></li>
           <li><span>Problem type</span><strong>{insights.problem_type ? humanize(insights.problem_type) : "Pending"}</strong></li>
           <li><span>Target distribution</span><strong>{insights.target_distribution.length ? `${insights.target_distribution.length} group(s)` : "Not available"}</strong></li>
           <li><span>Categorical vs target</span><strong>{insights.category_target_rates.length ? "Available" : "Not applicable"}</strong></li>
-        </ul> : <p className="empty-state">Not applicable: configure a target to unlock target-aware EDA.</p>}</article>
-        <article><h3>Missingness patterns</h3>{missingPatterns?.patterns.length ? <ul>{missingPatterns.patterns.slice(0, 5).map((pattern) => <li key={pattern.columns.join("|")}><span title={pattern.columns.join(", ")}>{pattern.columns.join(", ")}</span><strong>{formatNumber(pattern.row_count, 0)} rows ({formatPercent(pattern.percentage)})</strong></li>)}</ul> : <p className="empty-state">No co-occurring missing-value patterns were detected.</p>}</article>
-        <article><h3>Featureâ€“target relevance</h3>{insights?.feature_target_ranking.items.length ? <ul>{insights.feature_target_ranking.items.slice(0, 8).map((item) => <li key={item.feature}><code>{item.feature}</code><strong>{formatNumber(item.score, 4)}</strong></li>)}</ul> : <p className="empty-state">{insights?.feature_target_ranking.message ?? "Not applicable: configure a supervised target first."}</p>}<small>Mutual-information scores rank association strength; they do not imply causation.</small></article>
+        </ul> : <p className="empty-state">No target configured.</p>}</article>
+        <article><h3>Missingness patterns</h3>{missingPatterns?.patterns.length ? <ul>{missingPatterns.patterns.slice(0, 5).map((pattern) => <li key={pattern.columns.join("|")}><span title={pattern.columns.join(", ")}>{pattern.columns.join(", ")}</span><strong>{formatNumber(pattern.row_count, 0)} rows ({formatPercent(pattern.percentage)})</strong></li>)}</ul> : <p className="empty-state">None detected.</p>}</article>
+        <article><h3>Feature–target relevance</h3>{insights?.feature_target_ranking.items.length ? <ul>{insights.feature_target_ranking.items.slice(0, 8).map((item) => <li key={item.feature}><code>{item.feature}</code><strong>{formatNumber(item.score, 4)}</strong></li>)}</ul> : <p className="empty-state">{insights?.feature_target_ranking.message ?? "No target configured."}</p>}</article>
       </div>
     </section>
   );
@@ -545,26 +530,23 @@ export default function DatasetIntelligence() {
       case "correlations": return <CorrelationsSection profile={profile} />;
       case "distributions": return <DistributionsSection entries={entries} />;
       case "advanced": return <AdvancedEdaSection entries={entries} insights={insights} profile={profile} />;
-      default: return <><VisualDashboard profile={profile} dataset={dataset} insights={insights} /><TargetAnalysis profile={profile} insights={insights} /><OverviewSection profile={profile} /><VisualizationAvailability profile={profile} insights={insights} /></>;
+      default: return <><VisualDashboard profile={profile} dataset={dataset} insights={insights} /><TargetAnalysis profile={profile} insights={insights} /><OverviewSection profile={profile} /></>;
     }
   })();
 
   return (
     <main className="page intelligence-page">
-      <Link className="back-link" to="/upload">← Upload another dataset</Link>
-      <PageHeader stage="Stage 01 · Dataset intelligence (EDA)" title="Dataset Intelligence"
+      <PageHeader stage="Stage 01 · Exploratory analysis" title="Dataset Intelligence"
         subtitle={<>{dataset?.original_filename ?? "Uploaded dataset"}{profile && <> · profiled {formatGeneratedAt(profile.generated_at)}</>}</>}
-        aside={profile && datasetId ? <><Badge tone="good">Profile complete</Badge><Link className="primary-link" style={{ margin: 0 }} to={`/datasets/${encodeURIComponent(datasetId)}/configure`}>Configure analysis →</Link></> : undefined} />
-      <StageGuide guide={guides.intelligence} />
+        aside={profile && datasetId ? <><Badge tone="good">Profiled</Badge><Link className="primary-link" to={`/datasets/${encodeURIComponent(datasetId)}/configure`}>Configure<Icon name="arrowRight" size={16} /></Link></> : undefined} />
 
-      {loading && <Loading message="Loading dataset intelligence..." />}
+      {loading && <Loading />}
 
       {error && (
         <section className="intelligence-alert" role="alert">
           <h2>Profile unavailable</h2>
           <p>{error}</p>
-          <p>Generate a profile from the Upload Dataset page, then return here.</p>
-          <button type="button" onClick={() => void loadProfile()}>Retry</button>
+          <button type="button" onClick={() => void loadProfile()}><Icon name="refresh" size={16} />Retry</button>
         </section>
       )}
 

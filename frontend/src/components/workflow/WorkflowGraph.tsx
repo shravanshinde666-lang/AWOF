@@ -1,4 +1,4 @@
-import { Background, BackgroundVariant, Controls, MarkerType, MiniMap, ReactFlow, type Edge, type Node } from "@xyflow/react";
+import { Background, BackgroundVariant, Controls, MarkerType, ReactFlow, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import WorkflowNode from "./WorkflowNode";
 import type { WorkflowResult, WorkflowNode as AWGANode } from "../../types/workflow";
@@ -27,6 +27,6 @@ function layoutNodes(workflow: WorkflowResult): Node[] {
 
 export default function WorkflowGraph({workflow,onSelect}:{workflow:WorkflowResult;onSelect:(node:AWGANode)=>void}) {
  const nodes = layoutNodes(workflow);
- const edges:Edge[]=workflow.edges.map((edge)=>({id:`${edge.source}-${edge.target}`,source:edge.source,target:edge.target,type:"smoothstep",animated:true,markerEnd:{type:MarkerType.ArrowClosed,color:"#4de4c1",width:18,height:18},style:{stroke:"#4de4c1",strokeWidth:1.8}}));
- return <section className="workflow-canvas" aria-label="Adaptive workflow graph"><header className="workflow-canvas-header"><div><span>LIVE DAG</span><strong>Adaptive execution map</strong></div><p>{workflow.nodes.length} stages · {workflow.edges.length} dependencies</p></header><div className="workflow-graph"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{padding:0.22,maxZoom:1.1}} minZoom={0.35} maxZoom={1.5} defaultEdgeOptions={{type:"smoothstep"}} onNodeClick={(_,node)=>{const item=workflow.nodes.find(value=>value.id===node.id);if(item)onSelect(item);}}><Background variant={BackgroundVariant.Dots} gap={20} size={1}/><Controls showInteractive={false}/><MiniMap pannable zoomable nodeColor={(node)=>node.data.status==="optional"?"#e5a11d":"#8b93ff"}/></ReactFlow></div></section>;
+ const edges:Edge[]=workflow.edges.map((edge)=>({id:`${edge.source}-${edge.target}`,source:edge.source,target:edge.target,type:"smoothstep",animated:false,markerEnd:{type:MarkerType.ArrowClosed,color:"#22396F",width:16,height:16},style:{stroke:"#22396F",strokeWidth:1.4}}));
+ return <section className="workflow-canvas" aria-label="Adaptive workflow graph"><header className="workflow-canvas-header"><strong>Execution graph</strong><p>{workflow.nodes.length} nodes · {workflow.edges.length} edges</p></header><div className="workflow-graph"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{padding:0.22,maxZoom:1.1}} minZoom={0.35} maxZoom={1.5} defaultEdgeOptions={{type:"smoothstep"}} onNodeClick={(_,node)=>{const item=workflow.nodes.find(value=>value.id===node.id);if(item)onSelect(item);}}><Background variant={BackgroundVariant.Dots} gap={22} size={1} color="rgba(56,58,63,0.22)"/><Controls showInteractive={false}/></ReactFlow></div></section>;
 }

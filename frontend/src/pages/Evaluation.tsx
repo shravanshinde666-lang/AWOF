@@ -8,10 +8,10 @@ import { generateExplainability } from "../services/explainabilityService";
 import { getEvaluation, tuneBestModel } from "../services/modelService";
 import type { ModelEvaluationResult, ModelTrainingResult } from "../types/model";
 import {
-  Badge, Callout, ChartCard, ChartGrid, Kpi, KpiRow, PageHeader, Section, StageGuide,
+  Badge, Callout, ChartCard, ChartGrid, Kpi, KpiRow, PageHeader, Section,
   axisProps, gridProps, num, palette, pct, series, titleCase, tooltipProps,
 } from "../components/ui/kit";
-import { guides } from "../components/ui/guides";
+import { Icon } from "../components/ui/Icon";
 
 type Curve = { x: number[]; y: number[] };
 const m = (result: ModelTrainingResult, key: string) => {
@@ -55,7 +55,7 @@ function ConfusionMatrix({ result }: { result: ModelTrainingResult }) {
   const max = Math.max(tn, fp, fn, tp);
   const cell = (value: number, label: string, help: string, good: boolean) => (
     <div className={good ? "cm-cell good" : "cm-cell bad"} style={{ ["--alpha" as string]: String(0.15 + 0.75 * (value / max)) }}>
-      <b>{value.toLocaleString()}</b><span>{label} · {(value / total * 100).toFixed(1)}%</span><small>{help}</small>
+      <b>{value.toLocaleString()}</b><span>{label}</span><small>{(value / total * 100).toFixed(1)}%{help}</small>
     </div>
   );
   return (
@@ -63,11 +63,11 @@ function ConfusionMatrix({ result }: { result: ModelTrainingResult }) {
       <div className="cm-corner" />
       <div className="cm-head">Predicted {negative}</div><div className="cm-head">Predicted {positive}</div>
       <div className="cm-side">Actual {negative}</div>
-      {cell(tn, "True negative", "Correctly left alone", true)}
-      {cell(fp, "False positive", "False alarm", false)}
+      {cell(tn, "True negative", "", true)}
+      {cell(fp, "False positive", "", false)}
       <div className="cm-side">Actual {positive}</div>
-      {cell(fn, "False negative", "Missed — costly", false)}
-      {cell(tp, "True positive", "Caught correctly", true)}
+      {cell(fn, "False negative", "", false)}
+      {cell(tp, "True positive", "", true)}
     </div>
   );
 }
@@ -95,8 +95,8 @@ export default function Evaluation() {
   async function explain() { if (!datasetId) return; setExplaining(true); setError(null); try { await generateExplainability(datasetId); navigate(`/datasets/${datasetId}/explainability`); } catch { setError("The best model could not be explained."); } finally { setExplaining(false); } }
   async function tune() { if (!datasetId) return; setTuning(true); setError(null); try { await tuneBestModel(datasetId); setEvaluation(await getEvaluation(datasetId)); } catch { setError("Model tuning could not be completed."); } finally { setTuning(false); } }
 
-  if (error && !evaluation) return <main className="page"><PageHeader stage="Stage 07 · Evaluation" title="Model Evaluation" /><Callout tone="warn">{error}</Callout></main>;
-  if (!evaluation || !best) return <main className="page route-loading">Loading model evaluation…</main>;
+  if (error && !evaluation) return <main className="page"><PageHeader stage="Stage 07 · Evaluation" title="Model evaluation" /><Callout tone="warn">{error}</Callout></main>;
+  if (!evaluation || !best) return <main className="page route-loading"><span className="spinner" />Loading</main>;
 
   /* ---------- chart data ---------- */
   const barMetrics = metricDefs.filter(([key]) => !LOWER_IS_BETTER.has(key) && key !== "calinski_harabasz_score").slice(0, 5);
@@ -127,41 +127,32 @@ export default function Evaluation() {
 
   return (
     <main className="page evaluation-page">
-      <PageHeader stage="Stage 07 · Evaluation" title="Model Evaluation"
-        subtitle={`${completed.length} models trained on ${best.train_rows.toLocaleString()} rows, tested on ${best.test_rows.toLocaleString()} unseen rows.`}
+      <PageHeader stage="Stage 07 · Evaluation" title="Model evaluation"
+        subtitle={`${completed.length} models · ${best.train_rows.toLocaleString()} train rows · ${best.test_rows.toLocaleString()} test rows`}
         aside={<Badge tone="good">Best: {titleCase(best.model_id)}</Badge>} />
-      <StageGuide guide={guides.evaluation} />
 
       <section className="ui-hero-card">
         <div>
           <p className="ui-kicker">Selected model</p>
           <h2>{titleCase(best.model_id)}</h2>
-          <p>{evaluation.best_model?.why_selected}</p>
           {problem === "classification" && caught !== null && positives !== null && (
-            <p className="ui-hero-line">It catches <b>{caught.toLocaleString()} of {positives.toLocaleString()}</b> real {String(best.test_metrics.positive_class ?? "positive")} cases in the test set ({pct(caught / positives, 0)}).</p>
+            <p className="ui-hero-line"><b>{caught.toLocaleString()} / {positives.toLocaleString()}</b> {String(best.test_metrics.positive_class ?? "positive")} cases caught on test ({pct(caught / positives, 0)})</p>
           )}
         </div>
         <KpiRow>
           {problem === "classification" ? <>
-            <Kpi label="Recall" value={pct(m(best, "positive_recall"))} hint="churners caught" tone="good" />
-            <Kpi label="Precision" value={pct(m(best, "positive_precision"))} hint="alerts that are right" tone="info" />
-            <Kpi label="ROC-AUC" value={num(m(best, "roc_auc"), 3)} hint="ranking quality" tone="info" />
+            <Kpi label="Recall" value={pct(m(best, "positive_recall"))} tone="good" />
+            <Kpi label="Precision" value={pct(m(best, "positive_precision"))} tone="info" />
+            <Kpi label="ROC-AUC" value={num(m(best, "roc_auc"), 3)} tone="info" />
             <Kpi label="Accuracy" value={pct(m(best, "accuracy"))} hint={majorityAccuracy !== null ? `baseline ${pct(majorityAccuracy)}` : undefined} />
-            <Kpi label="CV F1" value={num(bestCv, 3)} hint="used for selection" tone="warn" />
+            <Kpi label="CV F1" value={num(bestCv, 3)} hint="selection metric" tone="warn" />
           </> : metricDefs.map(([key, label]) => <Kpi key={key} label={label} value={num(m(best, key), 3)} />)}
         </KpiRow>
       </section>
 
-      {problem === "classification" && majorityAccuracy !== null && (
-        <Callout tone="info" title="Why not just use accuracy?">
-          A model that always predicts the majority class would already score {pct(majorityAccuracy)} accuracy while catching <b>zero</b> churners.
-          That is why AWOF ranks models on recall, F1 and ROC-AUC, and selects using cross-validation instead of the test set.
-        </Callout>
-      )}
-
-      <Section kicker="Comparison" title="How the models compare" description="All values are measured on the same held-out test set.">
+      <Section kicker="Comparison" title="Test-set metrics">
         <ChartGrid>
-          <ChartCard title="Metric comparison" subtitle="Higher is better" insight={`${titleCase(best.model_id)} was selected on cross-validated F1, not on these test bars.`}>
+          <ChartCard title="Metric comparison">
             <ResponsiveContainer>
               <BarChart data={comparisonData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid {...gridProps} vertical={false} />
@@ -173,11 +164,11 @@ export default function Evaluation() {
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
-          <ChartCard title="Model profile (radar)" subtitle="Larger area = stronger all-round model">
+          <ChartCard title="Model profile">
             <ResponsiveContainer>
               <RadarChart data={radarData} outerRadius="72%">
                 <PolarGrid stroke={palette.grid} />
-                <PolarAngleAxis dataKey="metric" tick={{ fill: palette.axis, fontSize: 11 }} />
+                <PolarAngleAxis dataKey="metric" tick={{ fill: palette.label, fontSize: 11 }} />
                 <PolarRadiusAxis domain={[0, 1]} tick={false} axisLine={false} />
                 {completed.map((r, i) => <Radar isAnimationActive={false} key={r.model_id} dataKey={titleCase(r.model_id)} stroke={series[i % series.length]} fill={series[i % series.length]} fillOpacity={r.model_id === bestId ? 0.3 : 0.08} strokeWidth={r.model_id === bestId ? 2.5 : 1.5} />)}
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -189,29 +180,20 @@ export default function Evaluation() {
       </Section>
 
       {problem === "classification" && cmResult && (
-        <Section kicker="Errors" title="Confusion matrix" description="Where the model is right and where it makes mistakes on the test set."
+        <Section kicker="Errors" title="Confusion matrix"
           aside={<div className="ui-segmented">{completed.map((r) => <button type="button" key={r.model_id} className={r.model_id === cmResult.model_id ? "active" : ""} onClick={() => setCmModel(r.model_id)}>{titleCase(r.model_id)}</button>)}</div>}>
-          <div className="ui-two-col">
-            <ConfusionMatrix result={cmResult} />
-            <div className="ui-explain-list">
-              <h4>Reading the matrix</h4>
-              <p><b className="t-good">True positives</b>: churners correctly flagged, so the retention team can act.</p>
-              <p><b className="t-bad">False negatives</b>: churners the model missed. In churn this is the <b>most expensive</b> error, which is why recall matters.</p>
-              <p><b className="t-bad">False positives</b>: loyal customers flagged by mistake. They cost a discount or a call, which is much cheaper than losing a customer.</p>
-              <p><b className="t-good">True negatives</b>: loyal customers correctly left alone.</p>
-            </div>
-          </div>
+          <ConfusionMatrix result={cmResult} />
         </Section>
       )}
 
       {rocModels.length > 0 && (
-        <Section kicker="Threshold-free view" title="ROC and precision–recall curves" description="These curves show performance at every possible decision threshold, not just 0.5.">
+        <Section kicker="Threshold-free" title="ROC and precision–recall">
           <ChartGrid>
-            <ChartCard title="ROC curve" subtitle="True-positive rate vs false-positive rate" insight="The further a curve bows towards the top-left, the better. The dashed diagonal is random guessing (AUC 0.5).">
+            <ChartCard title="ROC curve" subtitle="TPR vs FPR">
               <ResponsiveContainer>
                 <LineChart margin={{ top: 8, right: 12, left: -12, bottom: 12 }}>
                   <CartesianGrid {...gridProps} />
-                  <XAxis type="number" dataKey="x" domain={[0, 1]} {...axisProps} label={{ value: "False-positive rate", position: "insideBottom", offset: -6, fill: palette.axis, fontSize: 12 }} />
+                  <XAxis type="number" dataKey="x" domain={[0, 1]} {...axisProps} label={{ value: "False-positive rate", position: "insideBottom", offset: -6, fill: palette.label, fontSize: 12 }} />
                   <YAxis type="number" dataKey="y" domain={[0, 1]} {...axisProps} />
                   <Tooltip {...tooltipProps} formatter={(v: number) => num(v, 2)} />
                   <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]} stroke={palette.slate} strokeDasharray="5 5" />
@@ -220,11 +202,11 @@ export default function Evaluation() {
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
-            <ChartCard title="Precision–recall curve" subtitle="Precision vs recall" insight="Catching more churners (higher recall) costs precision. The business chooses where to sit on this curve.">
+            <ChartCard title="Precision–recall curve">
               <ResponsiveContainer>
                 <LineChart margin={{ top: 8, right: 12, left: -12, bottom: 12 }}>
                   <CartesianGrid {...gridProps} />
-                  <XAxis type="number" dataKey="x" domain={[0, 1]} {...axisProps} label={{ value: "Recall", position: "insideBottom", offset: -6, fill: palette.axis, fontSize: 12 }} />
+                  <XAxis type="number" dataKey="x" domain={[0, 1]} {...axisProps} label={{ value: "Recall", position: "insideBottom", offset: -6, fill: palette.label, fontSize: 12 }} />
                   <YAxis type="number" dataKey="y" domain={[0, 1]} {...axisProps} />
                   <Tooltip {...tooltipProps} formatter={(v: number) => num(v, 2)} />
                   {curveData("pr_curve").map((c, i) => <Line isAnimationActive={false} key={c.name} data={c.points} dataKey="y" name={c.name} stroke={series[i % series.length]} dot={false} strokeWidth={2} type="monotone" />)}
@@ -236,10 +218,10 @@ export default function Evaluation() {
         </Section>
       )}
 
-      <Section kicker="Reliability" title="Stability and cost" description="A good model scores consistently across cross-validation folds and trains in reasonable time.">
+      <Section kicker="Reliability" title="Stability and cost">
         <ChartGrid>
           {foldData.length > 0 && (
-            <ChartCard title={`Cross-validation scores per fold (${foldKey === "positive_f1_scores" ? "churn-class F1" : String(cv(best, "metric") ?? "score")})`} subtitle="5-fold stratified CV on the training data" insight="Flat lines mean the model is stable. Large swings between folds are a sign of over-fitting.">
+            <ChartCard title={`Cross-validation scores per fold (${foldKey === "positive_f1_scores" ? "churn-class F1" : String(cv(best, "metric") ?? "score")})`} subtitle="Stratified 5-fold">
               <ResponsiveContainer>
                 <LineChart data={foldData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                   <CartesianGrid {...gridProps} />
@@ -252,7 +234,7 @@ export default function Evaluation() {
               </ResponsiveContainer>
             </ChartCard>
           )}
-          <ChartCard title="Training time" subtitle="Seconds, including cross-validation">
+          <ChartCard title="Training time" subtitle="Seconds, incl. CV">
             <ResponsiveContainer>
               <BarChart data={timeData} layout="vertical" margin={{ top: 8, right: 24, left: 24, bottom: 0 }}>
                 <CartesianGrid {...gridProps} horizontal={false} />
@@ -266,18 +248,18 @@ export default function Evaluation() {
         </ChartGrid>
       </Section>
 
-      <Section kicker="Details" title="Full metric table" description="Best value in each row is highlighted.">
+      <Section kicker="Details" title="All metrics">
         <div className="ui-table-wrap">
           <table className="ui-table">
-            <thead><tr><th>Metric</th><th>Meaning</th>{completed.map((r) => <th key={r.model_id}>{titleCase(r.model_id)}{r.model_id === bestId && <Badge tone="good">best</Badge>}</th>)}</tr></thead>
+            <thead><tr><th>Metric</th>{completed.map((r) => <th key={r.model_id}>{titleCase(r.model_id)}{r.model_id === bestId && <Badge tone="good">best</Badge>}</th>)}</tr></thead>
             <tbody>
               {metricDefs.map(([key, label, meaning]) => {
                 const top = bestByMetric(key);
-                return <tr key={key}><th>{label}</th><td className="ui-muted">{meaning}</td>{completed.map((r) => { const v = m(r, key); return <td key={r.model_id} className={v !== null && v === top ? "ui-top" : ""}>{num(v, 3)}</td>; })}</tr>;
+                return <tr key={key}><th title={meaning}>{label}</th>{completed.map((r) => { const v = m(r, key); return <td key={r.model_id} className={v !== null && v === top ? "ui-top" : ""}>{num(v, 3)}</td>; })}</tr>;
               })}
-              <tr><th>CV score</th><td className="ui-muted">Mean across folds (selection metric)</td>{completed.map((r) => <td key={r.model_id}>{num((cv(r, "positive_f1_mean") ?? cv(r, "mean")) as number, 3)}</td>)}</tr>
-              <tr><th>AMRA score</th><td className="ui-muted">Pre-training suitability</td>{completed.map((r) => <td key={r.model_id}>{pct(r.amra_score, 0)}</td>)}</tr>
-              <tr><th>Preprocessing</th><td className="ui-muted">Fitted inside each training fold</td>{completed.map((r) => <td key={r.model_id} className="ui-small">{[r.preprocessing_plan?.numeric_imputation && `${r.preprocessing_plan.numeric_imputation} imputation`, r.preprocessing_plan?.categorical_encoding?.replace("_", "-"), r.preprocessing_plan?.scaling && `${r.preprocessing_plan.scaling} scaling`].filter(Boolean).join(" · ")}</td>)}</tr>
+              <tr><th>CV score</th>{completed.map((r) => <td key={r.model_id}>{num((cv(r, "positive_f1_mean") ?? cv(r, "mean")) as number, 3)}</td>)}</tr>
+              <tr><th>AMRA score</th>{completed.map((r) => <td key={r.model_id}>{pct(r.amra_score, 0)}</td>)}</tr>
+              <tr><th>Preprocessing</th>{completed.map((r) => <td key={r.model_id} className="ui-small">{[r.preprocessing_plan?.numeric_imputation && `${r.preprocessing_plan.numeric_imputation} imputation`, r.preprocessing_plan?.categorical_encoding?.replace("_", "-"), r.preprocessing_plan?.scaling && `${r.preprocessing_plan.scaling} scaling`].filter(Boolean).join(" · ")}</td>)}</tr>
             </tbody>
           </table>
         </div>
@@ -285,9 +267,9 @@ export default function Evaluation() {
 
       {error && <Callout tone="bad">{error}</Callout>}
       <div className="ui-actions">
-        <button type="button" onClick={explain} disabled={explaining}>{explaining ? "Generating explanation…" : "Explain best model →"}</button>
-        <button type="button" className="ui-secondary" onClick={tune} disabled={tuning}>{tuning ? "Tuning…" : "Tune best model"}</button>
-        <Link className="ui-link" to={`/datasets/${datasetId}/research`}>Research comparison</Link>
+        <button type="button" onClick={explain} disabled={explaining}>{explaining ? "Explaining…" : <>Explain best model<Icon name="arrowRight" size={16} /></>}</button>
+        <button type="button" className="ui-secondary" onClick={tune} disabled={tuning}>{tuning ? "Tuning…" : <><Icon name="configure" size={16} />Tune best model</>}</button>
+        <Link className="ui-link" to={`/datasets/${datasetId}/research`}><Icon name="research" size={16} />Research comparison</Link>
       </div>
     </main>
   );
